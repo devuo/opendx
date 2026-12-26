@@ -1,0 +1,32 @@
+groups:
+  - name: opendx
+    interval: 1m
+    rules:
+      - alert: OpenDXScrapeUnavailable
+        expr: max by (app) (up{job="opendx"}) == 0 or absent(up{job="opendx"})
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: Check opendx process health and private metrics connectivity.
+      - alert: OpenDXSchedulerStalled
+        expr: max by (app) (opendx_scheduler_pass_age_seconds{job="opendx"}) > 180
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Check for a long Slack batch or stalled scheduler.
+      - alert: OpenDXSlackErrors
+        expr: sum by (app, method) (increase(opendx_slack_api_errors_total{job="opendx"}[10m])) >= 3
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Review Slack failures and delivery status before retrying.
+      - alert: OpenDXHTTPServerErrors
+        expr: sum by (app) (increase(opendx_http_requests_total{job="opendx",code=~"5.."}[5m])) >= 5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Inspect opendx server errors and database health.

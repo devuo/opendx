@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CSAT and Allocation · Documentation</title>
+<meta name="description" content="Read satisfaction scores and time splits.">
+<link rel="icon" href="opendx.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#start">Skip to content</a>
+<header><div class="wrap">
+<a class="brand" href="index.html"><img alt="" src="opendx.svg" width="34" height="34">opendx</a>
+<span class="label">Documentation</span>
+<a class="repo" href="https://github.com/devuo/opendx"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.4.7-4.1-1.4-4.1-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.4-5.5-6a4.7 4.7 0 0 1 1.2-3.2 4.4 4.4 0 0 1 .1-3.2s1-.3 3.3 1.2a11 11 0 0 1 6 0C17.2 5 18.2 5.4 18.2 5.4a4.4 4.4 0 0 1 .1 3.2 4.7 4.7 0 0 1 1.2 3.2c0 4.6-2.8 5.7-5.5 6 .5.4.9 1.1.9 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>GitHub <span aria-hidden="true">↗</span></a>
+<button id="menu" aria-expanded="false" aria-controls="sections">Menu</button>
+</div></header>
+<div class="wrap layout">
+<nav id="sections" aria-label="Documentation">
+<a href="index.html#results">← Installation guide</a>
+<h2>Survey results</h2>
+<a href="summary.html">Summary and comparisons</a>
+<a href="drivers.html">Drivers and Votes</a>
+<a href="workflows.html">Workflows</a>
+<a href="tools.html" aria-current="page">CSAT and Allocation</a>
+<a href="heatmap.html">Filters and Heatmap</a>
+<a href="exports.html">Privacy and CSV exports</a>
+<h2>On this page</h2>
+<a href="#csat">Read CSAT scores</a>
+<a href="#allocation">Read time splits</a>
+<a href="#gaps">When values are missing</a>
+</nav>
+<main class="guide">
+<div id="start" class="crumb"><a href="index.html#results">Results</a> / 04 of 06</div>
+<h1>CSAT and Allocation</h1>
+<p class="lead">Use <b>CSAT</b> to see how people rate a tool or practice. Use <b>Allocation</b> to see how they divide their time. Each question has its own set of applicable answers.</p>
+<figure>
+<a class="shot" href="images/csat.png" aria-label="Enlarge screenshot of csat"><img alt="Source control and code hosting and CI/CD system both score 50.0%, with 16 and 14 applicable ratings respectively." src="images/csat.png" width="1700" height="1175"><span aria-hidden="true">⤢</span></a>
+<figcaption>Source control and code hosting and CI/CD system both score 50.0%, with 16 and 14 applicable ratings respectively.</figcaption>
+</figure><section id="csat">
+<h2>Read CSAT scores</h2>
+<p>Open <b>Results → CSAT</b>. The Audience determines who sees each item. Of those who answer, only applicable ratings contribute to the score. <b>Satisfied</b> and <b>Very satisfied</b> count as favorable.</p>
+<p>The same 50% score can represent 8 favorable ratings out of 16 for source control, or 7 out of 14 for CI/CD. Check the <b>Applicable ratings</b> column before comparing items or dates.</p>
+<p>Select an item to inspect its distribution, Team breakdowns and visible Comments. The table’s score follows your filter. Its Comment count covers the entire Snapshot, subject to your access.</p>
+</section>
+<section id="allocation">
+<h2>Read time splits</h2>
+<p>Open <b>Results → Allocation</b> and find the question you want. Each applicable Response divides 100% across the listed categories. opendx averages each category across those Responses. A skipped question contributes no percentages.</p><figure>
+<a class="shot" href="images/allocation.png" aria-label="Enlarge screenshot of allocation"><img alt="For Types of work, 15 Responses contribute to the current split. Bug fixes and maintenance fell from 25.9% to 22.7%." src="images/allocation.png" width="1700" height="1175"><span aria-hidden="true">⤢</span></a>
+<figcaption>For Types of work, 15 Responses contribute to the current split. Bug fixes and maintenance fell from 25.9% to 22.7%.</figcaption>
+</figure>
+<p>The 3.2 percentage point drop in maintenance describes a smaller <em>share</em> of time. You need total working hours to tell whether absolute hours also fell.</p>
+<p>Use the first <b>Download CSV</b> for category averages across the two dates. Use the one under <b>By Team</b> for the current breakdown. Each row uses the Team recorded when the Snapshot opened. Rounded categories can add up to slightly more or less than 100%.</p>
+</section>
+<section id="gaps">
+<h2>When values are missing</h2>
+<p>Check whether the item was asked, who was eligible and whether at least three applicable answers remain. Filtered Allocation can also be hidden when comparing the filtered result with the overall split would expose a small group. See <a href="exports.html">privacy and CSV exports</a>.</p>
+</section>
+<footer><a href="#start">Back to top ↑</a><a href="heatmap.html">Filters and Heatmap →</a></footer>
+</main></div>
+<dialog aria-label="Screenshot viewer"><button aria-label="Close screenshot">×</button><img alt=""></dialog>
+</body></html>

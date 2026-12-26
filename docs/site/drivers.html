@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drivers and Votes · Documentation</title>
+<meta name="description" content="Trace a score to its distribution, trend and Votes.">
+<link rel="icon" href="opendx.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#start">Skip to content</a>
+<header><div class="wrap">
+<a class="brand" href="index.html"><img alt="" src="opendx.svg" width="34" height="34">opendx</a>
+<span class="label">Documentation</span>
+<a class="repo" href="https://github.com/devuo/opendx"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.4.7-4.1-1.4-4.1-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.4-5.5-6a4.7 4.7 0 0 1 1.2-3.2 4.4 4.4 0 0 1 .1-3.2s1-.3 3.3 1.2a11 11 0 0 1 6 0C17.2 5 18.2 5.4 18.2 5.4a4.4 4.4 0 0 1 .1 3.2 4.7 4.7 0 0 1 1.2 3.2c0 4.6-2.8 5.7-5.5 6 .5.4.9 1.1.9 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>GitHub <span aria-hidden="true">↗</span></a>
+<button id="menu" aria-expanded="false" aria-controls="sections">Menu</button>
+</div></header>
+<div class="wrap layout">
+<nav id="sections" aria-label="Documentation">
+<a href="index.html#results">← Installation guide</a>
+<h2>Survey results</h2>
+<a href="summary.html">Summary and comparisons</a>
+<a href="drivers.html" aria-current="page">Drivers and Votes</a>
+<a href="workflows.html">Workflows</a>
+<a href="tools.html">CSAT and Allocation</a>
+<a href="heatmap.html">Filters and Heatmap</a>
+<a href="exports.html">Privacy and CSV exports</a>
+<h2>On this page</h2>
+<a href="#score">Calculate a Driver score</a>
+<a href="#distribution">Inspect the distribution</a>
+<a href="#votes">Read Votes and Comments</a>
+<a href="#related">Check related Workflows</a>
+</nav>
+<main class="guide">
+<div id="start" class="crumb"><a href="index.html#results">Results</a> / 02 of 06</div>
+<h1>Drivers and Votes</h1>
+<p class="lead">Open <b>Results → Drivers</b>. Start with a low or declining score, check how many ratings it represents, then look at what Respondents voted to improve.</p>
+<figure>
+<a class="shot" href="images/drivers.png" aria-label="Enlarge screenshot of drivers"><img alt="CI pipeline has 16 applicable ratings and a score of 93.8%. Code review has the same number of ratings and a score of 50.0%." src="images/drivers.png" width="1700" height="1175"><span aria-hidden="true">⤢</span></a>
+<figcaption>CI pipeline has 16 applicable ratings and a score of 93.8%. Code review has the same number of ratings and a score of 50.0%.</figcaption>
+</figure><section id="score">
+<h2>Calculate a Driver score</h2>
+<p>Divide the number of <b>Very often</b> and <b>Always</b> ratings by all applicable ratings. Exclude “I don’t know / Not applicable”. Each Driver has its own denominator.</p>
+<p>In the example, 17 people finished the survey. Of the 16 who gave an applicable rating for CI pipeline, 15 were favorable. That gives <b>15 ÷ 16 × 100 = 93.75%</b>, displayed as <b>93.8%</b>.</p>
+<p>Click <b>Driver score</b> to sort. Check <b>Score change</b> against the date in <b>Compare to</b>. A positive value means a larger share answered favorably.</p>
+</section>
+<section id="distribution">
+<h2>Inspect the distribution</h2>
+<p>Select a Driver name to open its <b>Overview</b>. This view covers the whole Snapshot. To keep a Team in scope, open <b>Breakdowns</b> and locate its row.</p><figure>
+<a class="shot" href="images/ci.png" aria-label="Enlarge screenshot of ci"><img alt="CI pipeline detail shows the favorable share, the distribution and the average rating over time." src="images/ci.png" width="1700" height="1175"><span aria-hidden="true">⤢</span></a>
+<figcaption>CI pipeline detail shows the favorable share, the distribution and the average rating over time.</figcaption>
+</figure>
+<dl><dt>Bad</dt><dd>Never or Rarely, ratings 1–2.</dd><dt>So-so</dt><dd>Sometimes, rating 3.</dd><dt>Good</dt><dd>Very often or Always, ratings 4–5. This share equals the Driver score.</dd></dl>
+<p>The average rating uses the full 1–5 scale. A shift from Very often to Always raises the average but leaves the Driver score unchanged. The trend follows the question’s identity across Snapshots.</p>
+</section>
+<section id="votes">
+<h2>Read Votes and Comments</h2>
+<p>A Respondent chooses one to three Drivers to improve and writes a named Comment for each Vote. The <b>Votes</b> tab tracks rank over time. Rank 1 means most Votes. <b>Unranked</b> means the Driver received none when the rank could be shown.</p>
+<p>On the Drivers table, Vote rank and visible Comment count cover the whole Snapshot even when a Team filter is active. The Breakdown table counts only Votes whose Comments you can see. See <a href="exports.html#comments">Comment visibility</a>.</p>
+</section>
+<section id="related">
+<h2>Check related Workflows</h2>
+<p>Open <b>Related workflows</b> to check a concrete measure of the same activity. In this Snapshot, CI pipeline scores 93.8%, but only 29.4% of answers fall within the waiting-time threshold. <a href="workflows.html">Inspect the wait-time distribution</a> before deciding what to change.</p>
+</section>
+<footer><a href="#start">Back to top ↑</a><a href="workflows.html">Workflows →</a></footer>
+</main></div>
+<dialog aria-label="Screenshot viewer"><button aria-label="Close screenshot">×</button><img alt=""></dialog>
+</body></html>

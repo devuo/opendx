@@ -1,0 +1,16 @@
+# Live reload for `make dev`: rebuilds on Go, templ and CSS source changes.
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  cmd = "go tool templ generate && make css && go build -o ./tmp/opendx ./cmd/opendx"
+  entrypoint = ["./tmp/opendx", "serve"]
+  include_ext = ["go", "templ", "css"]
+  exclude_dir = ["bin", "data", "tmp", "internal/web/static"]
+  exclude_regex = ["_templ\\.go$", "_test\\.go$"]
+  delay = 200
+  kill_delay = "1s"
+  send_interrupt = true
+
+[log]
+  main_only = true

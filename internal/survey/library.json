@@ -1,0 +1,452 @@
+{
+  "drivers": [
+    {
+      "key": "focus_time",
+      "name": "Focus time",
+      "survey_item": "I get long enough stretches of uninterrupted time to make real progress on my work.",
+      "vote_label": "More uninterrupted focus time",
+      "selected": true,
+      "workflows": ["interruptions", "meeting_load"]
+    },
+    {
+      "key": "feedback_loop",
+      "name": "Feedback loop",
+      "survey_item": "When I change code, I see the effect of that change within seconds, wherever my development environment runs.",
+      "vote_label": "Faster feedback on code changes",
+      "selected": true,
+      "workflows": ["dev_build_wait"]
+    },
+    {
+      "key": "ci_pipeline",
+      "name": "CI pipeline",
+      "survey_item": "Our automated builds and checks finish quickly, and I trust their results.",
+      "vote_label": "Faster, more trustworthy CI",
+      "selected": true,
+      "workflows": ["ci_wait", "flaky_reruns"]
+    },
+    {
+      "key": "code_review",
+      "name": "Code review",
+      "survey_item": "Changes I put up for review get useful feedback without long waits.",
+      "vote_label": "Quicker, more useful code reviews",
+      "selected": true,
+      "workflows": ["review_turnaround", "change_size"]
+    },
+    {
+      "key": "documentation",
+      "name": "Documentation",
+      "survey_item": "At {company}, when I need to understand a system or a process, I can find accurate written information about it.",
+      "vote_label": "Better documentation",
+      "selected": true,
+      "workflows": ["finding_information"]
+    },
+    {
+      "key": "codebase_health",
+      "name": "Codebase health",
+      "survey_item": "The code I work in is easy to follow and safe to change.",
+      "vote_label": "A codebase that's easier to work in",
+      "selected": true,
+      "workflows": []
+    },
+    {
+      "key": "test_confidence",
+      "name": "Test confidence",
+      "survey_item": "Our automated tests catch my mistakes before they reach users.",
+      "vote_label": "Tests I can rely on",
+      "selected": true,
+      "workflows": ["flaky_reruns"]
+    },
+    {
+      "key": "shipping",
+      "name": "Shipping to production",
+      "survey_item": "Getting a finished change in front of users is simple and low-risk.",
+      "vote_label": "Simpler, safer releases",
+      "selected": true,
+      "workflows": ["deploy_frequency"]
+    },
+    {
+      "key": "production_troubleshooting",
+      "name": "Production troubleshooting",
+      "survey_item": "When something breaks in production, I have the logs, metrics and access I need to find the cause.",
+      "vote_label": "Better tools to investigate production issues",
+      "selected": true,
+      "workflows": ["unplanned_work"]
+    },
+    {
+      "key": "on_call",
+      "name": "On-call load",
+      "survey_item": "Handling incidents and on-call duties still leaves me the energy for my planned work.",
+      "vote_label": "A lighter on-call burden",
+      "selected": false,
+      "workflows": ["unplanned_work"]
+    },
+    {
+      "key": "clear_requirements",
+      "name": "Clear requirements",
+      "survey_item": "When I start a piece of work, I understand the problem it solves and what done looks like.",
+      "vote_label": "Clearer requirements",
+      "selected": true,
+      "workflows": ["rework"]
+    },
+    {
+      "key": "realistic_planning",
+      "name": "Realistic planning",
+      "survey_item": "The plans and deadlines my team commits to at {company} can be met without heroics.",
+      "vote_label": "More realistic planning",
+      "selected": true,
+      "workflows": ["meeting_load", "rework"]
+    },
+    {
+      "key": "cross_team_work",
+      "name": "Working across teams",
+      "survey_item": "When my work depends on another team, I get their help or input in reasonable time.",
+      "vote_label": "Smoother work with other teams",
+      "selected": true,
+      "workflows": ["finding_information"]
+    },
+    {
+      "key": "small_increments",
+      "name": "Small increments",
+      "survey_item": "I can split my work into small pieces that are finished and shipped on their own.",
+      "vote_label": "Working in smaller increments",
+      "selected": false,
+      "workflows": ["change_size", "deploy_frequency"]
+    },
+    {
+      "key": "dev_environment",
+      "name": "Development environment",
+      "survey_item": "Setting up my development environment and keeping it working takes little effort.",
+      "vote_label": "A development environment that just works",
+      "selected": false,
+      "workflows": ["environment_problems", "dev_build_wait"]
+    },
+    {
+      "key": "learning",
+      "name": "Room to learn",
+      "survey_item": "I have the time and support at {company} to learn what my work needs.",
+      "vote_label": "More time and support to learn",
+      "selected": false,
+      "workflows": []
+    }
+  ],
+  "workflows": [
+    {
+      "key": "ci_wait",
+      "name": "Waiting on CI",
+      "survey_item": "In a typical week, how many hours do you spend waiting for automated builds and checks to finish?",
+      "unit": "hours/week",
+      "options": [
+        {"label": "Less than 1 hour", "value": 0.5},
+        {"label": "1 to 2 hours", "value": 1.5},
+        {"label": "2 to 4 hours", "value": 3},
+        {"label": "4 to 8 hours", "value": 6},
+        {"label": "More than 8 hours", "value": 10}
+      ],
+      "optimal_max": 2,
+      "lower_is_better": true,
+      "time_loss": true,
+      "selected": true
+    },
+    {
+      "key": "dev_build_wait",
+      "name": "Waiting on builds and tests while developing",
+      "survey_item": "In a typical week, how many hours do you spend waiting for builds and tests to run in your development environment, before you push a change?",
+      "unit": "hours/week",
+      "options": [
+        {"label": "Less than 1 hour", "value": 0.5},
+        {"label": "1 to 2 hours", "value": 1.5},
+        {"label": "2 to 4 hours", "value": 3},
+        {"label": "4 to 8 hours", "value": 6},
+        {"label": "More than 8 hours", "value": 10}
+      ],
+      "optimal_max": 2,
+      "lower_is_better": true,
+      "time_loss": true,
+      "selected": true
+    },
+    {
+      "key": "review_turnaround",
+      "name": "Review turnaround",
+      "survey_item": "After you put a change up for review, how long do you usually wait for the first review?",
+      "unit": "hours",
+      "options": [
+        {"label": "Less than 1 hour", "value": 0.5},
+        {"label": "1 to 4 hours", "value": 2.5},
+        {"label": "4 to 24 hours", "value": 14},
+        {"label": "1 to 2 days", "value": 36},
+        {"label": "More than 2 days", "value": 60}
+      ],
+      "optimal_max": 4,
+      "lower_is_better": true,
+      "time_loss": false,
+      "selected": true
+    },
+    {
+      "key": "change_size",
+      "name": "Change size",
+      "survey_item": "About how many lines of code does a typical change of yours touch?",
+      "unit": "lines",
+      "options": [
+        {"label": "Fewer than 100", "value": 50},
+        {"label": "100 to 300", "value": 200},
+        {"label": "300 to 1,000", "value": 650},
+        {"label": "More than 1,000", "value": 1500}
+      ],
+      "optimal_max": 300,
+      "lower_is_better": true,
+      "time_loss": false,
+      "selected": false
+    },
+    {
+      "key": "deploy_frequency",
+      "name": "Deploy frequency",
+      "survey_item": "How often do changes you made reach production?",
+      "unit": "times/month",
+      "options": [
+        {"label": "Several times a day", "value": 40},
+        {"label": "About once a day", "value": 20},
+        {"label": "A few times a week", "value": 10},
+        {"label": "A few times a month", "value": 3},
+        {"label": "Less than once a month", "value": 0.5}
+      ],
+      "optimal_min": 10,
+      "lower_is_better": false,
+      "time_loss": false,
+      "selected": true
+    },
+    {
+      "key": "flaky_reruns",
+      "name": "Flaky reruns",
+      "survey_item": "In a typical week, how many times do you rerun a build or test that failed for a reason unrelated to your change?",
+      "unit": "times/week",
+      "options": [
+        {"label": "Never", "value": 0},
+        {"label": "1 or 2 times", "value": 1.5},
+        {"label": "3 to 5 times", "value": 4},
+        {"label": "6 to 10 times", "value": 8},
+        {"label": "More than 10 times", "value": 12}
+      ],
+      "optimal_max": 2,
+      "lower_is_better": true,
+      "time_loss": false,
+      "selected": true
+    },
+    {
+      "key": "environment_problems",
+      "name": "Fixing the development environment",
+      "survey_item": "In a typical week, how many hours do you spend fixing problems with your development environment or tools?",
+      "unit": "hours/week",
+      "options": [
+        {"label": "None", "value": 0},
+        {"label": "Less than 1 hour", "value": 0.5},
+        {"label": "1 to 2 hours", "value": 1.5},
+        {"label": "2 to 4 hours", "value": 3},
+        {"label": "More than 4 hours", "value": 6}
+      ],
+      "optimal_max": 1,
+      "lower_is_better": true,
+      "time_loss": true,
+      "selected": false
+    },
+    {
+      "key": "unplanned_work",
+      "name": "Unplanned work",
+      "survey_item": "Over the last month, what share of your time went to unplanned work such as incidents, urgent bugs or support requests?",
+      "unit": "%",
+      "options": [
+        {"label": "Less than 10%", "value": 5},
+        {"label": "10% to 25%", "value": 17.5},
+        {"label": "25% to 50%", "value": 37.5},
+        {"label": "More than 50%", "value": 60}
+      ],
+      "optimal_max": 25,
+      "lower_is_better": true,
+      "time_loss": false,
+      "selected": true
+    },
+    {
+      "key": "interruptions",
+      "name": "Interruptions",
+      "survey_item": "On a typical day, how many times is your focused work broken by meetings, messages or requests?",
+      "unit": "times/day",
+      "options": [
+        {"label": "0 to 2 times", "value": 1},
+        {"label": "3 to 5 times", "value": 4},
+        {"label": "6 to 10 times", "value": 8},
+        {"label": "More than 10 times", "value": 12}
+      ],
+      "optimal_max": 5,
+      "lower_is_better": true,
+      "time_loss": false,
+      "selected": true
+    },
+    {
+      "key": "meeting_load",
+      "name": "Meeting load",
+      "survey_item": "In a typical week, how many hours are you in meetings?",
+      "unit": "hours/week",
+      "options": [
+        {"label": "Less than 2 hours", "value": 1},
+        {"label": "2 to 5 hours", "value": 3.5},
+        {"label": "5 to 10 hours", "value": 7.5},
+        {"label": "10 to 15 hours", "value": 12.5},
+        {"label": "More than 15 hours", "value": 18}
+      ],
+      "optimal_max": 10,
+      "lower_is_better": true,
+      "time_loss": false,
+      "selected": true
+    },
+    {
+      "key": "finding_information",
+      "name": "Finding information",
+      "survey_item": "In a typical week, how many hours do you spend searching for information or waiting for answers from colleagues?",
+      "unit": "hours/week",
+      "options": [
+        {"label": "Less than 1 hour", "value": 0.5},
+        {"label": "1 to 2 hours", "value": 1.5},
+        {"label": "2 to 4 hours", "value": 3},
+        {"label": "4 to 8 hours", "value": 6},
+        {"label": "More than 8 hours", "value": 10}
+      ],
+      "optimal_max": 2,
+      "lower_is_better": true,
+      "time_loss": true,
+      "selected": true
+    },
+    {
+      "key": "rework",
+      "name": "Rework",
+      "survey_item": "In a typical week, how many hours do you spend redoing work because the requirements were unclear or changed?",
+      "unit": "hours/week",
+      "options": [
+        {"label": "None", "value": 0},
+        {"label": "Less than 1 hour", "value": 0.5},
+        {"label": "1 to 2 hours", "value": 1.5},
+        {"label": "2 to 4 hours", "value": 3},
+        {"label": "More than 4 hours", "value": 6}
+      ],
+      "optimal_max": 1,
+      "lower_is_better": true,
+      "time_loss": true,
+      "selected": true
+    }
+  ],
+  "outcomes": [
+    {
+      "key": "speed",
+      "name": "Speed",
+      "survey_item": "How would you describe the pace at which you get work done?",
+      "options": [
+        {"label": "Very slow", "value": 1},
+        {"label": "Slow", "value": 2},
+        {"label": "Steady", "value": 3},
+        {"label": "Fast", "value": 4},
+        {"label": "Very fast", "value": 5}
+      ]
+    },
+    {
+      "key": "quality",
+      "name": "Quality",
+      "survey_item": "How stable and reliable is the software you work on?",
+      "options": [
+        {"label": "Very unstable", "value": 1},
+        {"label": "Unstable", "value": 2},
+        {"label": "Acceptable", "value": 3},
+        {"label": "Stable", "value": 4},
+        {"label": "Very stable", "value": 5}
+      ]
+    },
+    {
+      "key": "ease_of_delivery",
+      "name": "Ease of delivery",
+      "survey_item": "How easy is it to take a piece of work from idea to production at {company}?",
+      "options": [
+        {"label": "Very hard", "value": 1},
+        {"label": "Hard", "value": 2},
+        {"label": "Neither easy nor hard", "value": 3},
+        {"label": "Easy", "value": 4},
+        {"label": "Very easy", "value": 5}
+      ]
+    },
+    {
+      "key": "energy",
+      "name": "Energy",
+      "survey_item": "Lately, how energized do you feel by your work?",
+      "options": [
+        {"label": "Drained", "value": 1},
+        {"label": "Low", "value": 2},
+        {"label": "Neutral", "value": 3},
+        {"label": "Energized", "value": 4},
+        {"label": "Very energized", "value": 5}
+      ]
+    },
+    {
+      "key": "weekly_time_loss",
+      "name": "Weekly time loss",
+      "survey_item": "In a typical week, what share of your working time is lost to obstacles and inefficiencies?",
+      "options": [
+        {"label": "0%", "value": 0},
+        {"label": "5%", "value": 5},
+        {"label": "10%", "value": 10},
+        {"label": "20%", "value": 20},
+        {"label": "30%", "value": 30},
+        {"label": "40%", "value": 40},
+        {"label": "50% or more", "value": 50}
+      ]
+    }
+  ],
+  "allocation_questions": [
+    {
+      "key": "work_types",
+      "name": "Types of work",
+      "survey_item": "Over the last month, roughly how was your working time split between these kinds of work?",
+      "categories": [
+        "New features and improvements",
+        "Bug fixes and maintenance",
+        "Refactoring and paying down technical debt",
+        "Incidents, operations and support",
+        "Meetings and coordination",
+        "Other"
+      ]
+    },
+    {
+      "key": "delivery_stages",
+      "name": "Stages of delivery",
+      "survey_item": "Over the last month, roughly how was your time on product work split across these stages?",
+      "categories": [
+        "Discovery and design",
+        "Writing code",
+        "Testing and review",
+        "Releasing and monitoring"
+      ]
+    }
+  ],
+  "csat_items": [
+    {
+      "key": "source_control",
+      "name": "Source control and code hosting",
+      "description": "Where code is stored, branched and reviewed."
+    },
+    {
+      "key": "ci_cd",
+      "name": "CI/CD system",
+      "description": "The system that builds, tests and deploys changes."
+    },
+    {
+      "key": "issue_tracker",
+      "name": "Issue tracker",
+      "description": "Where work is planned and tracked."
+    },
+    {
+      "key": "observability",
+      "name": "Observability tools",
+      "description": "Logs, metrics, traces and alerting."
+    },
+    {
+      "key": "internal_docs",
+      "name": "Internal documentation site",
+      "description": "Where teams publish guides, runbooks and decisions."
+    }
+  ]
+}

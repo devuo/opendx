@@ -1,0 +1,9 @@
+/data/
+/tmp/
+*.db
+*.db-wal
+*.db-shm
+*_templ.go.tmp
+.env
+.env.*
+/bin/

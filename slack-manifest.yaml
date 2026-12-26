@@ -1,0 +1,31 @@
+# Slack app manifest for opendx. Create the app at https://api.slack.com/apps
+# ("Create New App" → "From a manifest"), paste this file, and replace
+# YOUR-OPENDX-URL with opendx's public URL (OPENDX_BASE_URL), for example
+# https://my-opendx.fly.dev.
+#
+# The scopes are deliberately minimal. internal/app/manifest_test.go fails if
+# they change.
+display_information:
+  name: opendx
+  description: Developer-experience Snapshots for your organization.
+  background_color: "#4f46e5"
+features:
+  bot_user:
+    display_name: opendx
+    always_online: false
+oauth_config:
+  redirect_urls:
+    - https://YOUR-OPENDX-URL/auth/slack/callback
+  scopes:
+    # Request openid, email and profile separately at sign-in. Slack rejects
+    # combining Sign in with Slack and bot permissions in one OAuth flow.
+    bot:
+      - chat:write
+      - chat:write.customize
+      - im:write
+      - users:read
+      - users:read.email
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

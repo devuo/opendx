@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Filters and Heatmap · Documentation</title>
+<meta name="description" content="Compare Teams and Attributes without mixing groups.">
+<link rel="icon" href="opendx.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#start">Skip to content</a>
+<header><div class="wrap">
+<a class="brand" href="index.html"><img alt="" src="opendx.svg" width="34" height="34">opendx</a>
+<span class="label">Documentation</span>
+<a class="repo" href="https://github.com/devuo/opendx"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.4.7-4.1-1.4-4.1-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.4-5.5-6a4.7 4.7 0 0 1 1.2-3.2 4.4 4.4 0 0 1 .1-3.2s1-.3 3.3 1.2a11 11 0 0 1 6 0C17.2 5 18.2 5.4 18.2 5.4a4.4 4.4 0 0 1 .1 3.2 4.7 4.7 0 0 1 1.2 3.2c0 4.6-2.8 5.7-5.5 6 .5.4.9 1.1.9 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>GitHub <span aria-hidden="true">↗</span></a>
+<button id="menu" aria-expanded="false" aria-controls="sections">Menu</button>
+</div></header>
+<div class="wrap layout">
+<nav id="sections" aria-label="Documentation">
+<a href="index.html#results">← Installation guide</a>
+<h2>Survey results</h2>
+<a href="summary.html">Summary and comparisons</a>
+<a href="drivers.html">Drivers and Votes</a>
+<a href="workflows.html">Workflows</a>
+<a href="tools.html">CSAT and Allocation</a>
+<a href="heatmap.html" aria-current="page">Filters and Heatmap</a>
+<a href="exports.html">Privacy and CSV exports</a>
+<h2>On this page</h2>
+<a href="#filter">Filter one group</a>
+<a href="#groups">Which group is counted?</a>
+<a href="#matrix">Compare groups in Heatmap</a>
+</nav>
+<main class="guide">
+<div id="start" class="crumb"><a href="index.html#results">Results</a> / 05 of 06</div>
+<h1>Filters and Heatmap</h1>
+<p class="lead">Use a filter to inspect one group. Use <b>Results → Heatmap</b> to compare multiple groups on the same questions.</p>
+<figure>
+<a class="shot" href="images/filtered.png" aria-label="Enlarge screenshot of filtered"><img alt="The Platform filter gives CI pipeline a score of 100.0% from five applicable ratings, up 40 points." src="images/filtered.png" width="1700" height="1175"><span aria-hidden="true">⤢</span></a>
+<figcaption>The Platform filter gives CI pipeline a score of 100.0% from five applicable ratings, up 40 points.</figcaption>
+</figure><section id="filter">
+<h2>Filter one group</h2>
+<ol>
+<li>Open <b>Results → Drivers</b>. Select a Snapshot and choose <b>Platform</b> under <b>Filter</b>.</li>
+<li>Choose an earlier date under <b>Compare to</b>. Select <b>View Snapshot</b>.</li>
+<li>Find <b>CI pipeline</b>. Compare the score and Responses with the same row under <b>Everyone</b>. In this example the whole Snapshot shows 93.8% from 16 applicable ratings.</li>
+</ol>
+<p>Use the filtered table for this comparison. Selecting the Driver opens its whole-Snapshot detail. The <b>Breakdowns</b> tab compares Teams with the latest older Snapshot that asked that Driver. Check the date in its column heading.</p>
+</section>
+<section id="groups">
+<h2>Which group is counted?</h2>
+<dl>
+<dt>Team</dt><dd>A Respondent’s Team is recorded at opening. A parent Team includes its sub-Teams using the current hierarchy. Adding parent and child rows together double-counts people.</dd>
+<dt>HR Attribute</dt><dd>Filters such as Location use current People data. Updating a Person’s location can change which group includes their historical Response.</dd>
+<dt>Self-reported Attribute</dt><dd>Grouping uses the answer recorded for each Snapshot. Group membership can differ between dates. Participation is unavailable for this filter.</dd>
+</dl>
+</section>
+<section id="matrix">
+<h2>Compare groups in Heatmap</h2>
+<p>Choose <b>Data type</b> and <b>Breakdown</b>, then select <b>View Heatmap</b>. Choose one breakdown at a time. Team and Attribute cannot be combined into an intersection.</p><figure>
+<a class="shot" href="images/heatmap.png" aria-label="Enlarge screenshot of heatmap"><img alt="Drivers by Team with Engineering expanded. Scroll horizontally in opendx to inspect additional Driver columns." src="images/heatmap.png" width="1700" height="1175"><span aria-hidden="true">⤢</span></a>
+<figcaption>Drivers by Team with Engineering expanded. Scroll horizontally in opendx to inspect additional Driver columns.</figcaption>
+</figure>
+<ul><li><b>Drivers, CSAT and Outcomes</b> show the metric for each question. Use the Organization row as a reference. A change beside a value compares dates within that row.</li>
+<li><b>Workflows</b> offers two views. Choose % in target for the share inside the Optimal range, or average for the original units.</li>
+<li><b>Votes rank</b> ranks Drivers within a group. Team and Attribute ranks require at least three Votes for that Driver. This view has no comparison picker.</li></ul>
+<p>Expand a parent Team to inspect its children. <b>Download CSV</b> includes collapsed rows as well. The same privacy rules apply to the exported cells.</p>
+</section>
+<footer><a href="#start">Back to top ↑</a><a href="exports.html">Privacy and CSV exports →</a></footer>
+</main></div>
+<dialog aria-label="Screenshot viewer"><button aria-label="Close screenshot">×</button><img alt=""></dialog>
+</body></html>

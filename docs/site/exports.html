@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy and CSV exports · Documentation</title>
+<meta name="description" content="Understand Hidden values, named Comments and downloads.">
+<link rel="icon" href="opendx.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#start">Skip to content</a>
+<header><div class="wrap">
+<a class="brand" href="index.html"><img alt="" src="opendx.svg" width="34" height="34">opendx</a>
+<span class="label">Documentation</span>
+<a class="repo" href="https://github.com/devuo/opendx"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.4.7-4.1-1.4-4.1-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.4-5.5-6a4.7 4.7 0 0 1 1.2-3.2 4.4 4.4 0 0 1 .1-3.2s1-.3 3.3 1.2a11 11 0 0 1 6 0C17.2 5 18.2 5.4 18.2 5.4a4.4 4.4 0 0 1 .1 3.2 4.7 4.7 0 0 1 1.2 3.2c0 4.6-2.8 5.7-5.5 6 .5.4.9 1.1.9 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>GitHub <span aria-hidden="true">↗</span></a>
+<button id="menu" aria-expanded="false" aria-controls="sections">Menu</button>
+</div></header>
+<div class="wrap layout">
+<nav id="sections" aria-label="Documentation">
+<a href="index.html#results">← Installation guide</a>
+<h2>Survey results</h2>
+<a href="summary.html">Summary and comparisons</a>
+<a href="drivers.html">Drivers and Votes</a>
+<a href="workflows.html">Workflows</a>
+<a href="tools.html">CSAT and Allocation</a>
+<a href="heatmap.html">Filters and Heatmap</a>
+<a href="exports.html" aria-current="page">Privacy and CSV exports</a>
+<h2>On this page</h2>
+<a href="#hidden">Interpret missing values</a>
+<a href="#comments">Comment visibility</a>
+<a href="#csv">Download and verify a CSV</a>
+</nav>
+<main class="guide">
+<div id="start" class="crumb"><a href="index.html#results">Results</a> / 06 of 06</div>
+<h1>Privacy and CSV exports</h1>
+<p class="lead">Published results are aggregates. CSV downloads and MCP apply the same reporting thresholds as the web app. Comments have a separate visibility rule.</p>
+<figure>
+<a class="shot" href="images/breakdowns.png" aria-label="Enlarge screenshot of breakdowns"><img alt="CI pipeline by Team. Platform has five applicable ratings. Design and Engineering have hidden scores and counts." src="images/breakdowns.png" width="1700" height="1175"><span aria-hidden="true">⤢</span></a>
+<figcaption>CI pipeline by Team. Platform has five applicable ratings. Design and Engineering have hidden scores and counts.</figcaption>
+</figure><section id="hidden">
+<h2>Interpret missing values</h2>
+<dl>
+<dt>Hidden</dt><dd>opendx withholds the value. For example, if three Respondents finish but one selects Not applicable, the two remaining Driver ratings cannot be published. Both the score and applicable count are hidden. A change needs reportable scores at both dates.</dd>
+<dt>N/A</dt><dd>A value cannot be calculated. Examples include a comparison with an older Snapshot that did not ask the Driver, and Participation filtered by a self-reported answer.</dd>
+<dt>Unranked</dt><dd>A reportable Driver received no Votes. This says nothing about whether the Driver score is high or low.</dd>
+</dl>
+<h3>Why a larger Team can be hidden</h3>
+<p>Suppose a parent Team has seven applicable ratings, five from one child Team. Publishing both averages and counts would let a reader calculate the average for the remaining two. opendx can hide another result to prevent that subtraction. Some breakdowns omit small rows entirely.</p>
+</section>
+<section id="comments">
+<h2>Comment visibility</h2>
+<p>Each Vote requires a named Comment. CSAT Comments are optional and also named. <b>Global</b> Comments are visible to everyone with results access. For a <b>Limited</b> Comment, your current Team must be the author’s Team at Snapshot opening or its direct parent. Admin access alone does not override this rule.</p><figure>
+<a class="shot" href="images/comments.png" aria-label="Enlarge screenshot of comments"><img alt="Named CSAT Comments on Observability tools in the sample workspace." src="images/comments.png" width="1700" height="1175"><span aria-hidden="true">⤢</span></a>
+<figcaption>Named CSAT Comments on Observability tools in the sample workspace.</figcaption>
+</figure>
+<p>Filtering scores does not narrow the list of named Comments. A Comment on an item restricted by a self-reported Attribute can still reveal that the author qualified for its Audience.</p>
+</section>
+<section id="csv">
+<h2>Download and verify a CSV</h2>
+<ol>
+<li>Open <b>Results → Drivers</b>. Set the Snapshot, filter and comparison, then select <b>View Snapshot</b>.</li>
+<li>Sort the table and select <b>Download CSV</b> below it. The download keeps the selection and sort order. Save the dates and filter with the file.</li>
+<li>Check the headers before importing. A score of <code>100.0</code> already means 100%. Keep <code>Hidden</code>, <code>N/A</code> and <code>Unranked</code> as distinct values. Converting them to zero changes the analysis.</li></ol>
+<p>First six columns of the <a href="heatmap.html#filter">Platform example</a>. Comments is a count. The full file also includes the survey wording.</p>
+<pre class="sample"><code>Driver,Driver score (%),Responses,Score change (points),Vote rank,Comments
+CI pipeline,100.0,5,40.0,Unranked,0
+Clear requirements,40.0,5,-10.0,Unranked,0</code></pre>
+<p>For MCP, use <code>list_snapshots</code> to find the published Snapshot, then <code>get_driver_results</code> with the same selection. A suppressed Driver has no numeric score or sample size. Use <code>get_comments</code> separately for visible Comments.</p>
+<aside><strong>SQLite contains individual answers.</strong> Restrict database and backup access. Use published results for analysis.</aside>
+</section>
+<footer><a href="#start">Back to top ↑</a><a href="index.html">Installation guide →</a></footer>
+</main></div>
+<dialog aria-label="Screenshot viewer"><button aria-label="Close screenshot">×</button><img alt=""></dialog>
+</body></html>

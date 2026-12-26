@@ -1,0 +1,25 @@
+package views
+
+// OAuthConsent asks a signed-in Person whether an MCP client may read opendx
+// results as them. destination is where opendx will send them back to.
+templ OAuthConsent(clientName, destination, personName, consent string, admin bool) {
+	@brandLayout("Connect an MCP client") {
+		<h1 class="text-2xl font-semibold tracking-tight">Connect an MCP client?</h1>
+		<p class="mt-4"><strong class="font-semibold">{ clientName }</strong> wants to read opendx results as { personName }.</p>
+		<p class="mt-2 text-slate-600">
+			It will be able to list Snapshots, read published results and describe the Question library, with the same hidden aggregates as the web app. After you approve, opendx sends you back to <span class="font-mono text-slate-900">{ destination }</span>.
+		</p>
+		if admin {
+			<p class="mt-2 text-slate-600">You can also let this client manage Teams, People, the Question library, organization settings, Snapshots and Nudges as you.</p>
+		}
+		<p class="mt-2 text-slate-600">Only approve if you just tried to connect this client yourself.</p>
+		<form method="post" action="/oauth/consent" class="mt-6 flex flex-wrap gap-3">
+			<input type="hidden" name="consent" value={ consent }/>
+			<button type="submit" name="decision" value="approve" class="rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700">Approve read access</button>
+			if admin {
+				<button type="submit" name="decision" value="approve_admin" class="rounded-md border border-indigo-600 px-4 py-2 text-indigo-700 hover:bg-indigo-50">Approve read and Admin access</button>
+			}
+			<button type="submit" name="decision" value="deny" class="rounded-md border border-slate-300 bg-white px-4 py-2 hover:bg-slate-100">Deny</button>
+		</form>
+	}
+}

@@ -1,0 +1,197 @@
+package views
+
+import (
+	"slices"
+	"strconv"
+
+	"github.com/devuo/opendx/internal/ent/schema"
+	"github.com/devuo/opendx/internal/survey"
+)
+
+const questionLibraryPath = "/settings/questions"
+const questionInputClass = "block w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+
+func questionPath(q schema.SnapshotQuestion) string {
+	return questionLibraryPath + "/" + q.Kind + "/" + q.Key
+}
+
+func questionKind(kind string) string {
+	switch kind {
+	case "driver":
+		return "Driver"
+	case "workflow":
+		return "Workflow"
+	case "outcome":
+		return "Outcome"
+	case "allocation":
+		return "Allocation question"
+	default:
+		return "CSAT item"
+	}
+}
+
+templ QuestionLibrary(sh Shell, questions []schema.SnapshotQuestion) {
+	@AppShell(sh, "Question library") {
+		<a href="/settings/snapshot" class={ linkClass }>← Snapshot settings</a>
+		<div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+			<h1 class="text-2xl font-semibold">Question library</h1>
+			<div class="flex gap-4">
+				<a href="/settings/questions/new-driver" class={ linkClass }>Add Driver</a>
+				<a href="/settings/questions/new-workflow" class={ linkClass }>Add Workflow</a>
+			</div>
+		</div>
+		<ul class="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+			for _, q := range questions {
+				<li class="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+					<a href={ templ.SafeURL(questionPath(q)) } class={ linkClass }>{ q.Name }</a>
+					<span class="text-sm text-slate-600">{ questionKind(q.Kind) }</span>
+				</li>
+			}
+		</ul>
+	}
+}
+
+templ QuestionEdit(sh Shell, editor survey.QuestionEditor, org string) {
+	{{ q := editor.Question }}
+	{{ title := "Edit " + questionKind(q.Kind) }}
+	{{ action := questionPath(q) }}
+	if q.Key == "" {
+		{{ title = "Add " + questionKind(q.Kind) }}
+		{{ action = questionLibraryPath + "/new-" + q.Kind }}
+	}
+	@AppShell(sh, title) {
+		<script src="/static/question-editor.js" defer></script>
+		<a href="/settings/questions" class={ linkClass }>← Question library</a>
+		<h1 class="mt-4 text-2xl font-semibold">{ title }</h1>
+		if editor.HasResponses {
+			<p class="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900" role="status">This question already has Responses. If its meaning has changed, archive it and add a new question.</p>
+		}
+		<form method="post" action={ templ.SafeURL(action) } class="mt-4 space-y-4" data-question-editor data-company={ survey.RenderText("{company}", org) }>
+			<label class="block">Name
+				<input class={ questionInputClass } name="name" value={ q.Name } required/>
+			</label>
+			<label class="block">Survey item
+				<textarea class={ questionInputClass } name="survey_item" rows="3" required?={ q.Kind != "csat" }>{ q.SurveyItem }</textarea>
+			</label>
+			if q.Kind == "driver" {
+				<label class="block">Vote label
+					<input class={ questionInputClass } name="vote_label" value={ q.VoteLabel } required/>
+				</label>
+			}
+			if q.Kind == "workflow" {
+				@workflowFields(editor)
+			}
+			if q.Key != "" || q.Kind == "workflow" {
+				<fieldset class="space-y-2">
+					<legend class="font-medium">Answer options</legend>
+					if q.Kind == "workflow" && !editor.OptionsLocked {
+						<p class="text-sm text-slate-600">Give each option the representative number, in the unit above, used to score it.</p>
+					}
+					if editor.OptionsLocked {
+						<p class="text-sm text-slate-600">You can edit these labels. The number and order of options are fixed.</p>
+					}
+					<div class="space-y-2" data-option-list>
+						for i, option := range q.Options {
+							@questionOption(q.Kind, option, i, editor.OptionsLocked)
+						}
+					</div>
+					if !editor.OptionsLocked {
+						<template data-new-option>
+							@questionOption(q.Kind, schema.AnswerOption{}, -1, false)
+						</template>
+						<button type="button" class={ linkClass } data-add-option>Add option</button>
+					}
+				</fieldset>
+			}
+			<section class="rounded-lg border border-slate-200 bg-white p-4" data-preview>
+				<h2 class="font-semibold">Survey preview</h2>
+				<fieldset class="mt-3">
+					<legend class="font-medium" data-preview-item>{ survey.RenderText(q.SurveyItem, org) }</legend>
+					<div class="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm" data-preview-options data-kind={ q.Kind }>
+						for _, option := range q.Options {
+							<label class="inline-flex items-center gap-1">
+								if q.Kind == "allocation" {
+									<input type="number" aria-label={ option.Label } disabled/>
+								} else {
+									<input type="radio" disabled/>
+								}
+								<span>{ option.Label }</span>
+							</label>
+						}
+					</div>
+					if q.Kind == "allocation" {
+						<p class="mt-2 text-sm text-slate-600">100% remaining</p>
+						<label class="mt-2 inline-flex items-center gap-1 text-sm"><input type="checkbox" disabled/> Not applicable</label>
+					}
+				</fieldset>
+				if q.Kind == "driver" {
+					<p class="mt-3 text-sm">Vote label <span class="font-medium" data-preview-vote>{ survey.RenderText(q.VoteLabel, org) }</span></p>
+				}
+			</section>
+			<button class="rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700" type="submit">Save question</button>
+		</form>
+		if q.Key != "" {
+			<details class="mt-8 border-t border-slate-200 pt-4">
+				<summary class="cursor-pointer text-sm font-medium">Archive question</summary>
+				<form method="post" action={ templ.SafeURL(action + "/archive") } class="mt-2">
+					<p class="text-sm text-slate-600">Archiving removes this question from future Snapshots. Past Snapshots keep their copy.</p>
+					<button class="mt-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm" type="submit">Archive question</button>
+				</form>
+			</details>
+		}
+	}
+}
+
+templ questionOption(kind string, option schema.AnswerOption, position int, locked bool) {
+	<div class="flex flex-wrap items-center gap-2" data-option-row>
+		<input type="hidden" name="option_position" value={ strconv.Itoa(position) }/>
+		<input class="min-w-32 grow rounded-md border border-slate-300 px-3 py-1.5 text-sm" aria-label="Option label" name="option_label" value={ option.Label } required/>
+		if !locked {
+			if kind == "workflow" || kind == "outcome" {
+				<input class="w-28 rounded-md border border-slate-300 px-3 py-1.5 text-sm" aria-label="Representative number" type="number" step="any" name="option_value" value={ strconv.FormatFloat(option.Value, 'f', -1, 64) } required/>
+			}
+			<button type="button" class={ linkClass } data-option-action="up" aria-label="Move option up">↑</button>
+			<button type="button" class={ linkClass } data-option-action="down" aria-label="Move option down">↓</button>
+			<button type="button" class={ linkClass } data-option-action="remove">Remove</button>
+		}
+	</div>
+}
+
+templ workflowFields(editor survey.QuestionEditor) {
+	{{ q := editor.Question }}
+	<label class="block">Unit
+		<input class={ questionInputClass } name="unit" value={ q.Unit } placeholder="hours/week" required/>
+		<span class="text-sm text-slate-600">For example hours/week, times/month or %. A Workflow that supports time loss is measured in { survey.TimeLossUnit }.</span>
+	</label>
+	<fieldset class="space-y-2">
+		<legend class="font-medium">Optimal range</legend>
+		<p class="text-sm text-slate-600">Answers inside this range count as in target. Leave one side empty for an open range.</p>
+		<div class="flex flex-wrap gap-4">
+			<label class="text-sm">Minimum
+				<input class={ questionInputClass } type="number" step="any" name="optimal_min" value={ optionalNumber(q.OptimalMin) }/>
+			</label>
+			<label class="text-sm">Maximum
+				<input class={ questionInputClass } type="number" step="any" name="optimal_max" value={ optionalNumber(q.OptimalMax) }/>
+			</label>
+		</div>
+	</fieldset>
+	<label class="flex items-center gap-2">
+		<input type="checkbox" name="lower_is_better" checked?={ q.LowerIsBetter }/>
+		Lower is better
+	</label>
+	<label class="flex items-center gap-2">
+		<input type="checkbox" name="time_loss" checked?={ q.TimeLoss }/>
+		Supports time loss (shows the annualized cost: weekly hours × 48)
+	</label>
+	<fieldset>
+		<legend class="font-medium">Related Drivers</legend>
+		<div class="mt-2 grid gap-1 text-sm sm:grid-cols-2">
+			for _, d := range editor.Drivers {
+				<label class="flex items-center gap-2">
+					<input type="checkbox" name="driver" value={ d.Key } checked?={ slices.Contains(editor.DriverKeys, d.Key) }/>
+					{ d.Name }
+				</label>
+			}
+		</div>
+	</fieldset>
+}

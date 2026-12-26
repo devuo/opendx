@@ -1,0 +1,191 @@
+package views
+
+// AppShell frames every signed-in page: the sidebar on desktop, and below
+// md a top bar whose menu button opens the same navigation in a drawer.
+templ AppShell(sh Shell, title string) {
+	@document(title) {
+		<div
+			class="md:flex md:min-h-screen"
+			x-data="{ menu: false, closeMenu() { this.menu = false; this.$nextTick(() => this.$refs.menuButton.focus()) } }"
+			x-init="window.matchMedia('(min-width: 48rem)').addEventListener('change', e => { if (e.matches) menu = false })"
+			x-effect="document.body.classList.toggle('overflow-hidden', menu)"
+			@keydown.escape.window="if (menu) closeMenu()"
+		>
+			<a href="#main" :inert="menu" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:shadow-lg">Skip to content</a>
+			@shellTopBar(sh)
+			@shellDrawer(sh)
+			<aside id="app-sidebar" class="hidden border-r border-slate-200 bg-white md:block md:w-60 md:shrink-0 lg:w-64">
+				<div class="sticky top-0 flex h-screen flex-col">
+					<div class="px-5 py-5">
+						@shellBrand(sh)
+					</div>
+					<div class="flex-1 overflow-y-auto px-3">
+						@shellNav(sh)
+					</div>
+					<div class="border-t border-slate-100 p-4">
+						@shellUser(sh.Viewer)
+					</div>
+				</div>
+			</aside>
+			<main id="main" :inert="menu" class="min-w-0 flex-1 px-4 pb-16 pt-6 sm:px-8 md:pt-10">
+				<div class="mx-auto max-w-4xl">
+					{ children... }
+				</div>
+			</main>
+		</div>
+	}
+}
+
+templ shellBrand(sh Shell) {
+	<a href="/" class="flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500">
+		@brandMark()
+		<span class="min-w-0">
+			<span class="block font-semibold leading-tight tracking-tight">opendx</span>
+			if sh.Organization != "" {
+				<span class="block truncate text-xs text-slate-500">{ sh.Organization }</span>
+			}
+		</span>
+	</a>
+}
+
+// shellTopBar is the mobile header: brand, Organization and the menu button.
+templ shellTopBar(sh Shell) {
+	<header :inert="menu" class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2.5 md:hidden">
+		@shellBrand(sh)
+		<button
+			type="button"
+			x-ref="menuButton"
+			class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+			aria-controls="app-drawer"
+			aria-expanded="false"
+			:aria-expanded="menu.toString()"
+			@click="menu = true; $nextTick(() => $refs.closeButton.focus())"
+		>
+			@icon("menu", "size-4")
+			Menu
+		</button>
+	</header>
+}
+
+// shellDrawer is the mobile navigation: every section, the user and Sign out.
+templ shellDrawer(sh Shell) {
+	// Toggle hidden in the same Alpine update as inert, before focus moves on $nextTick.
+	<div id="app-drawer" class="md:hidden" role="dialog" aria-modal="true" aria-label="Menu" hidden :hidden="!menu">
+		<div class="fixed inset-0 z-40 bg-slate-900/40" aria-hidden="true" @click="closeMenu()"></div>
+		<div
+			class="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl"
+			@keydown.tab="const f = [...$el.querySelectorAll('a[href], button')]; const first = f[0], last = f[f.length - 1]; if ($event.shiftKey && document.activeElement === first) { $event.preventDefault(); last.focus() } else if (!$event.shiftKey && document.activeElement === last) { $event.preventDefault(); first.focus() }"
+		>
+			<div class="flex items-center justify-between gap-3 px-4 py-3">
+				@shellBrand(sh)
+				<button type="button" x-ref="closeButton" class="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-500" @click="closeMenu()">
+					@icon("close", "size-5")
+					<span class="sr-only">Close menu</span>
+				</button>
+			</div>
+			<div class="flex-1 overflow-y-auto px-3 pb-4">
+				@shellNav(sh)
+			</div>
+			<div class="border-t border-slate-100 p-4">
+				@shellUser(sh.Viewer)
+			</div>
+		</div>
+	</div>
+}
+
+templ shellNav(sh Shell) {
+	<nav aria-label="Main" class="space-y-6">
+		<ul class="space-y-0.5">
+			for _, item := range primaryNav(sh) {
+				<li>
+					@shellLink(item, item.Section == sh.Current)
+				</li>
+			}
+		</ul>
+		if sh.Viewer != nil && sh.Viewer.Admin {
+			<div role="group" aria-label="Manage">
+				<p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400" aria-hidden="true">Manage</p>
+				<ul class="space-y-0.5">
+					for _, item := range manageNav() {
+						<li>
+							@shellLink(item, item.Section == sh.Current)
+						</li>
+					}
+				</ul>
+			</div>
+		}
+	</nav>
+}
+
+templ shellLink(item navItem, current bool) {
+	if current {
+		<a href={ templ.SafeURL(item.Href) } aria-current="page" class="flex items-center gap-3 rounded-lg bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500">
+			@icon(item.Icon, "size-4 shrink-0 text-indigo-500")
+			{ item.Label }
+		</a>
+	} else {
+		<a href={ templ.SafeURL(item.Href) } class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500">
+			@icon(item.Icon, "size-4 shrink-0 text-slate-400")
+			{ item.Label }
+		</a>
+	}
+}
+
+templ shellUser(v *Viewer) {
+	if v != nil {
+		<div class="flex items-center gap-3">
+			@avatar(v.Name, "size-9 text-xs")
+			<div class="min-w-0 flex-1">
+				<p class="text-[11px] text-slate-500">
+					Signed in as
+					if v.Admin {
+						<span class="ml-1 rounded-full bg-indigo-50 px-1.5 py-px font-medium text-indigo-700">Admin</span>
+					}
+				</p>
+				<p class="truncate text-sm font-medium">{ v.Name }</p>
+				<p class="truncate text-xs text-slate-500">{ v.Email }</p>
+			</div>
+			<form method="post" action="/logout">
+				<button type="submit" class="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-indigo-500" title="Sign out">
+					@icon("logout", "size-4")
+					<span class="sr-only">Sign out</span>
+				</button>
+			</form>
+		</div>
+	}
+}
+
+templ avatar(name, size string) {
+	<span class={ "grid shrink-0 place-items-center rounded-full bg-indigo-100 font-semibold text-indigo-700", size } aria-hidden="true">{ initials(name) }</span>
+}
+
+templ icon(name, class string) {
+	<svg class={ class } viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+		switch name {
+			case "home":
+				<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path>
+			case "pencil":
+				<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"></path>
+			case "chart":
+				<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>
+			case "building":
+				<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4"></path>
+			case "calendar":
+				<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM16 2v4M8 2v4M4 10h16"></path>
+			case "list":
+				<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"></path>
+			case "teams":
+				<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"></path>
+			case "user":
+				<path d="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10"></path>
+			case "clock":
+				<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2"></path>
+			case "logout":
+				<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"></path>
+			case "menu":
+				<path d="M4 6h16M4 12h16M4 18h16"></path>
+			case "close":
+				<path d="M6 6l12 12M18 6 6 18"></path>
+		}
+	</svg>
+}

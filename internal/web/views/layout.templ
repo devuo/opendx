@@ -1,0 +1,64 @@
+package views
+
+// document is the one HTML document every page is rendered in.
+templ document(title string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ title } · opendx</title>
+			<link rel="stylesheet" href="/static/app.css"/>
+			<script src="/static/htmx.min.js" defer></script>
+			<script src="/static/alpine.min.js" defer></script>
+		</head>
+		<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+			{ children... }
+		</body>
+	</html>
+}
+
+// layout is the narrow page of signed-in pages that have not moved onto
+// the app shell yet.
+templ layout(title string) {
+	@document(title) {
+		<main class="mx-auto max-w-2xl px-4 py-12">
+			{ children... }
+		</main>
+	}
+}
+
+// wideLayout is layout for wide tables.
+templ wideLayout(title string) {
+	@document(title) {
+		<main class="mx-auto max-w-4xl px-4 py-12">
+			{ children... }
+		</main>
+	}
+}
+
+// brandLayout frames the pages seen before or while signing in: the brand
+// header and the page, without the app shell's navigation.
+templ brandLayout(title string) {
+	@document(title) {
+		@brandHeader()
+		<main id="main" class="mx-auto max-w-2xl px-4 pb-16 pt-10">
+			{ children... }
+		</main>
+	}
+}
+
+templ brandHeader() {
+	<header id="brand-header" class="border-b border-slate-200 bg-white">
+		<div class="mx-auto flex max-w-2xl items-center px-4 py-3">
+			<a href="/" class="flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500">
+				@brandMark()
+				<span class="font-semibold tracking-tight">opendx</span>
+			</a>
+		</div>
+	</header>
+}
+
+templ brandMark() {
+	<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-600 text-[13px] font-bold tracking-tight text-white" aria-hidden="true">od</span>
+}

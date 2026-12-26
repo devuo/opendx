@@ -1,0 +1,85 @@
+package views
+
+import (
+	"fmt"
+
+	"github.com/devuo/opendx/internal/survey"
+)
+
+func csatAudiencePath(key string) string {
+	return "/settings/snapshot/csat/" + key + "/audience"
+}
+
+templ csatSection(p SnapshotSettingsPage) {
+	<section class="mt-6 rounded-lg border border-slate-200 bg-white p-5">
+		<h2 class="text-lg font-semibold">CSAT items</h2>
+		<p class="mt-1 text-sm text-slate-600">Choose the tools and practices people rate in the next Snapshot. Each item's Audience decides who rates it.</p>
+		<form method="post" action="/settings/snapshot/csat" class="mt-4">
+			<input type="hidden" name="view" value={ p.View }/>
+			<ul class="divide-y divide-slate-100 rounded-md border border-slate-200">
+				for _, item := range p.CSATItems {
+					<li class="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
+						<label class="flex flex-1 cursor-pointer items-start gap-3">
+							<input type="checkbox" name="csat" value={ item.Key } checked?={ item.Selected } class="mt-1"/>
+							<span>
+								<span class="font-medium">{ item.Name }</span>
+								if item.Description != "" {
+									<span class="mt-1 block text-sm text-slate-700">{ item.Description }</span>
+								}
+								<span class="mt-1 block text-xs text-slate-500">Audience: { item.AudienceLabel }</span>
+							</span>
+						</label>
+						<a href={ templ.SafeURL(csatAudiencePath(item.Key)) } class={ "text-sm " + linkClass }>Edit Audience</a>
+					</li>
+				}
+			</ul>
+			<button type="submit" class="mt-4 rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700">Save CSAT selection</button>
+		</form>
+		<form method="post" action="/settings/snapshot/csat/new" class="mt-6 flex flex-wrap items-end gap-3">
+			<input type="hidden" name="view" value={ p.View }/>
+			<label class="text-sm">
+				Name
+				<input type="text" name="name" required class="block w-64 rounded-md border border-slate-300 px-3 py-1.5"/>
+			</label>
+			<label class="text-sm">
+				Description
+				<input type="text" name="description" class="block w-80 rounded-md border border-slate-300 px-3 py-1.5"/>
+			</label>
+			<button type="submit" class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-100">Add CSAT item</button>
+		</form>
+	</section>
+}
+
+templ CSATAudience(sh Shell, e survey.AudienceEditor) {
+	@AppShell(sh, e.Item.Name + " · Audience") {
+		<p class="text-sm"><a href="/settings/snapshot" class={ linkClass }>← Snapshot settings</a></p>
+		<h1 class="mt-2 text-2xl font-semibold tracking-tight">Audience for { e.Item.Name }</h1>
+		<p class="mt-1 text-sm text-slate-600">Current Audience: { e.Item.AudienceLabel }</p>
+		<p class="mt-2 text-sm text-slate-600">Choose nothing to ask everyone. With Teams chosen, only Respondents in one of them or their sub-Teams rate this item. With Attribute values chosen, only Respondents with one of them do. With both, Respondents need to match both.</p>
+		<form method="post" action={ templ.SafeURL(csatAudiencePath(e.Item.Key)) } class="mt-4 space-y-6">
+			<fieldset class="rounded-lg border border-slate-200 bg-white p-4">
+				<legend class="px-1 font-medium">Teams</legend>
+				if len(e.Teams) == 0 {
+					<p class="text-sm text-slate-600">No Teams yet.</p>
+				}
+				for _, team := range e.Teams {
+					<label class="block text-sm" style={ fmt.Sprintf("padding-left: %.2frem", 1.25*float64(team.Depth)) }>
+						<input type="checkbox" name="team" value={ team.Value } checked?={ team.Selected }/> { team.Label }
+					</label>
+				}
+			</fieldset>
+			<fieldset class="rounded-lg border border-slate-200 bg-white p-4">
+				<legend class="px-1 font-medium">Attributes</legend>
+				if len(e.Attributes) == 0 {
+					<p class="text-sm text-slate-600">No Attributes yet.</p>
+				}
+				for _, attribute := range e.Attributes {
+					<label class="block text-sm">
+						<input type="checkbox" name="attribute" value={ attribute.Value } checked?={ attribute.Selected }/> { attribute.Label }
+					</label>
+				}
+			</fieldset>
+			<button type="submit" class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700">Save Audience</button>
+		</form>
+	}
+}

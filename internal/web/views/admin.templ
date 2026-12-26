@@ -1,0 +1,251 @@
+package views
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/devuo/opendx/internal/people"
+)
+
+const (
+	linkClass    = "text-indigo-600 underline hover:text-indigo-800"
+	inputClass   = "rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm"
+	buttonClass  = "rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700"
+	dangerClass  = "rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm text-red-700 hover:bg-red-50"
+	sectionClass = "mt-8 rounded-md border border-slate-200 bg-white p-4"
+)
+
+func teamURL(id int) string { return "/admin/teams/" + strconv.Itoa(id) }
+
+func personURL(slackUserID string) string { return "/admin/people/" + slackUserID }
+
+func pathLabel(path []string) string { return strings.Join(path, " / ") }
+
+// teamOptions lists every Team as select options, indented by depth.
+templ teamOptions(teams []*people.Team, selected *int, emptyLabel string) {
+	<option value="" selected?={ selected == nil }>{ emptyLabel }</option>
+	for _, t := range teams {
+		<option value={ strconv.Itoa(t.ID) } selected?={ selected != nil && *selected == t.ID }>{ pathLabel(t.Path) }</option>
+	}
+}
+
+templ adminTeamTree(title string, tree TeamTree, currentID int) {
+	<section class={ card }>
+		<div class={ cardHead }>
+			<h2 class={ cardTitle }>
+				{ title }
+				if tree.SnapshotDate != "" {
+					<span class="font-normal text-slate-500">· Snapshot of { tree.SnapshotDate }</span>
+				}
+			</h2>
+		</div>
+		if len(tree.Rows) == 0 {
+			<p class={ cardBody + " text-sm text-slate-600" }>There are no Teams yet.</p>
+		} else {
+			if tree.ParticipationUnavailable {
+				@cardError("Team Participation could not be loaded.")
+			}
+			@teamTreeHead(tree.SnapshotDate != "", false)
+			<ul class="divide-y divide-slate-100">
+				for _, row := range tree.Rows {
+					@teamTreeRow(row, currentID, tree.SnapshotDate != "" && !tree.ParticipationUnavailable, false)
+				}
+			</ul>
+		}
+	</section>
+}
+
+// TeamsPage shows the Team tree and a form to add a Team.
+templ TeamsPage(sh Shell, tree []*people.Team, rows TeamTree) {
+	@AppShell(sh, "Teams") {
+		@pageHeader("Teams", "", "", "The Team tree that results are grouped by.")
+		@adminTeamTree("Team tree", rows, 0)
+		<form method="post" action="/admin/teams">
+			@cardSection("Add a Team") {
+				<div class="flex flex-wrap gap-2">
+					<label class="sr-only" for="new-team-name">Name</label>
+					<input id="new-team-name" name="name" required placeholder="Name" class={ fieldInput }/>
+					<label class="sr-only" for="new-team-parent">Parent Team</label>
+					<select id="new-team-parent" name="parent_id" class={ fieldInput }>
+						@teamOptions(people.Flatten(tree), nil, "Top level")
+					</select>
+					<button type="submit" class={ primaryButton }>Add Team</button>
+				</div>
+			}
+		</form>
+		@cardSection("Team CSV") {
+			<div class="space-y-2 text-sm text-slate-600">
+				<p>Use the columns <code>email, team, parent_team, is_lead</code>. Extra columns are HR Attributes. Blank values remove those Attributes for the Person.</p>
+				<p>Leave email blank for a Team-only row, team blank to unassign a Person, or parent_team blank for a top-level Team. Set is_lead to true to appoint the Person, false to clear them as lead of that Team, or leave it blank to keep the current lead. Use <code>lead_only</code> to appoint a Team lead without changing their Team membership.</p>
+				<p>The export includes every Team and People with a unique Slack email.</p>
+			</div>
+			<div class="mt-4 flex flex-wrap items-end gap-3">
+				<form method="post" action="/admin/teams/import" enctype="multipart/form-data" class="flex flex-wrap items-end gap-2">
+					<label class="grid gap-1 text-sm font-medium text-slate-700">
+						CSV file
+						<input type="file" name="csv" accept=".csv,text/csv" required class={ fieldInput }/>
+					</label>
+					<button type="submit" class={ primaryButton }>Import Team CSV</button>
+				</form>
+				<a href="/admin/teams/export" class={ secondaryButton }>Export Team CSV</a>
+			</div>
+		}
+	}
+}
+
+// TeamPage shows one Team and the forms to change it.
+templ TeamPage(sh Shell, t *people.Team, allTeams []*people.Team, everyone []people.Person, rows TeamTree) {
+	@AppShell(sh, t.Name) {
+		<div class="mb-6">
+			<a href="/admin/teams" class={ moreLink + " mb-2" }><span aria-hidden="true">←</span> All Teams</a>
+			<h1 class="text-xl font-semibold tracking-tight text-slate-900">{ t.Name }</h1>
+			<p data-team-path class="mt-0.5 text-sm text-slate-500">{ pathLabel(t.Path) }</p>
+		</div>
+		@adminTeamTree("Team tree", rows, t.ID)
+		<section class={ card + " mt-5" }>
+			<div class={ cardHead }>
+				<h2 class={ cardTitle }>People</h2>
+			</div>
+			if len(t.Members) == 0 {
+				<p class={ cardBody + " text-sm text-slate-600" }>No members.</p>
+			} else {
+				<ul data-members class="divide-y divide-slate-100">
+					for _, m := range t.Members {
+						<li class="flex items-center gap-3 px-5 py-2.5">
+							@avatar(m.Name, "size-7 text-[11px]")
+							<a href={ templ.SafeURL(personURL(m.SlackUserID)) } class={ textLink + " text-sm" }>{ m.Name }</a>
+							if m.Deactivated {
+								<span class="text-sm text-slate-500">(deactivated)</span>
+							}
+						</li>
+					}
+				</ul>
+			}
+		</section>
+		<div class="grid gap-x-5 md:grid-cols-2">
+			<form method="post" action={ templ.SafeURL(teamURL(t.ID) + "/rename") }>
+				@cardSection("Rename") {
+					<div class="flex flex-wrap gap-2">
+						<label class="sr-only" for="team-name">Name</label>
+						<input id="team-name" name="name" required value={ t.Name } class={ fieldInput + " min-w-0 flex-1" }/>
+						<button type="submit" class={ primaryButton }>Rename</button>
+					</div>
+				}
+			</form>
+			<form method="post" action={ templ.SafeURL(teamURL(t.ID) + "/move") }>
+				@cardSection("Move") {
+					<div class="flex flex-wrap gap-2">
+						<label class="sr-only" for="team-parent">Parent Team</label>
+						<select id="team-parent" name="parent_id" class={ fieldInput + " min-w-0 flex-1" }>
+							@teamOptions(allTeams, t.ParentID, "Top level")
+						</select>
+						<button type="submit" class={ primaryButton }>Move</button>
+					</div>
+				}
+			</form>
+			<form method="post" action={ templ.SafeURL(teamURL(t.ID) + "/lead") }>
+				@cardSection("Team lead") {
+					<div class="flex flex-wrap gap-2">
+						<label class="sr-only" for="team-lead">Team lead</label>
+						<select id="team-lead" name="slack_user_id" class={ fieldInput + " min-w-0 flex-1" }>
+							<option value="" selected?={ t.Lead == nil }>No Team lead</option>
+							for _, p := range everyone {
+								if !p.Deactivated || (t.Lead != nil && t.Lead.SlackUserID == p.SlackUserID) {
+									<option value={ p.SlackUserID } selected?={ t.Lead != nil && t.Lead.SlackUserID == p.SlackUserID }>{ p.Name }</option>
+								}
+							}
+						</select>
+						<button type="submit" class={ primaryButton }>Save</button>
+					</div>
+				}
+			</form>
+			<form method="post" action={ templ.SafeURL(teamURL(t.ID) + "/delete") }>
+				@cardSection("Delete") {
+					<p class="text-sm text-slate-600">Only a Team with no members and no sub-Teams can be deleted.</p>
+					<button type="submit" class={ "mt-3 " + dangerButton }>Delete Team</button>
+				}
+			</form>
+		</div>
+	}
+}
+
+// PersonPage shows one Person's Team and HR Attributes, with forms to change them.
+templ PersonPage(sh Shell, p *people.Person, teams []*people.Team, assigned bool) {
+	@AppShell(sh, p.Name) {
+		@pageHeader(p.Name, "/admin/people", "All People", p.Email+" · "+p.SlackUserID)
+		if assigned {
+			@successNotice("Team assignment saved.")
+		}
+		<form method="post" action={ templ.SafeURL(personURL(p.SlackUserID) + "/team") }>
+			@cardSection("Team") {
+				<div class="flex flex-wrap gap-2">
+					<label class="sr-only" for="person-team">Team</label>
+					<select id="person-team" name="team_id" class={ fieldInput + " min-w-0 flex-1" }>
+						@teamOptions(teams, teamID(p), "No Team")
+					</select>
+					<button type="submit" class={ primaryButton }>Save</button>
+				</div>
+			}
+		</form>
+		@cardSection("HR Attributes") {
+			if len(p.Attributes) == 0 {
+				<p class="text-sm text-slate-600">No HR Attributes.</p>
+			} else {
+				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+					for _, a := range p.Attributes {
+						<dt class="text-slate-500" data-attribute={ a.Key }>{ a.Key }</dt>
+						<dd>{ a.Value }</dd>
+					}
+				</dl>
+			}
+			<form method="post" action={ templ.SafeURL(personURL(p.SlackUserID) + "/attributes") } class="mt-4 flex flex-wrap gap-2">
+				<label class="sr-only" for="attribute-key">Name</label>
+				<input id="attribute-key" name="key" required placeholder="Name, e.g. Level" class={ fieldInput }/>
+				<label class="sr-only" for="attribute-value">Value</label>
+				<input id="attribute-value" name="value" placeholder="Value (empty removes it)" class={ fieldInput }/>
+				<button type="submit" class={ primaryButton }>Set</button>
+			</form>
+		}
+	}
+}
+
+func teamID(p *people.Person) *int {
+	if p.Team == nil {
+		return nil
+	}
+	return &p.Team.ID
+}
+
+// ErrorPage explains why a change on a Manage page was refused.
+templ ErrorPage(sh Shell, title, message, back string) {
+	@AppShell(sh, title) {
+		@pageHeader(title, "", "", "")
+		<div class={ card + " " + cardBody }>
+			<p class="text-sm text-slate-700" role="alert">{ message }</p>
+			if back != "" {
+				<a href={ templ.SafeURL(back) } class={ "mt-4 " + secondaryButton }>Go back</a>
+			}
+		</div>
+	}
+}
+
+templ TeamCSVReport(sh Shell, report people.CSVReport) {
+	@AppShell(sh, "Team CSV import") {
+		@pageHeader("Team CSV import", "/admin/teams", "All Teams", "")
+		<section class={ card }>
+			<div class={ cardHead }>
+				<h2 class={ cardTitle }>{ strconv.Itoa(report.Applied) } CSV rows applied.</h2>
+			</div>
+			if len(report.Issues) > 0 {
+				<div class={ cardBody }>
+					<h3 class="text-sm font-medium text-slate-900">Rows skipped</h3>
+					<ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
+						for _, issue := range report.Issues {
+							<li>Line { strconv.Itoa(issue.Line) }: { issue.Message }</li>
+						}
+					</ul>
+				</div>
+			}
+		</section>
+	}
+}

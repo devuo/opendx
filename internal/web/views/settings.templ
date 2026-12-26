@@ -1,0 +1,442 @@
+package views
+
+import (
+	"strconv"
+
+	"github.com/devuo/opendx/internal/survey"
+ "github.com/devuo/opendx/internal/notification"
+ "github.com/devuo/opendx/internal/ent"
+)
+
+// The two ways the Driver list can be shown.
+const (
+	ViewCompact  = "compact"
+	ViewDetailed = "detailed"
+)
+
+// Recommended number of Drivers in a Snapshot.
+const (
+	minRecommendedDrivers = 12
+	maxRecommendedDrivers = 14
+)
+
+// SnapshotSettingsPage is what the Snapshot settings page shows.
+type SnapshotSettingsPage struct {
+	Shell            Shell
+	OrganizationName string
+	// View is ViewCompact or ViewDetailed.
+	View    string
+	Drivers []survey.Driver
+	CSATItems []survey.CSATItem
+	Workflows []survey.Workflow
+ Timing *survey.SnapshotTiming
+ Scheduled bool
+ Eligibility survey.Eligibility
+ Latest *survey.FrozenSnapshot
+ Messages survey.LifecycleMessages
+ Reminders notification.Settings
+ Senders []*ent.Person
+}
+
+func (p SnapshotSettingsPage) selectedCount() int {
+	n := 0
+	for _, d := range p.Drivers {
+		if d.Selected {
+			n++
+		}
+	}
+	return n
+}
+
+func (p SnapshotSettingsPage) selectedWorkflows() int {
+	n := 0
+	for _, w := range p.Workflows {
+		if w.Selected {
+			n++
+		}
+	}
+	return n
+}
+
+func viewURL(view string) string {
+	return "/settings/snapshot?view=" + view
+}
+
+templ SnapshotSettings(p SnapshotSettingsPage) {
+	@AppShell(p.Shell, "Snapshot settings") {
+		<h1 class="text-2xl font-semibold tracking-tight">Snapshot settings</h1>
+		<p class="mt-1 text-sm text-slate-600">Choose what goes into the next Snapshot.</p>
+		<div class="mt-2 flex gap-4">
+			<a href={ templ.SafeURL(PreviewSnapshotURL) } class={ linkClass }>Preview Snapshot</a>
+			<a href="/settings/questions" class={ linkClass }>Question library</a>
+			<a href="/settings/snapshot/nudges" class={ linkClass }>Nudges</a>
+		</div>
+		@snapshotSchedule(p)
+		if p.Latest != nil {
+			@frozenSnapshot(p.Latest, p.View)
+		}
+		@lifecycleMessages(p)
+        @reminderSettings(p)
+		@organizationSection(p)
+		@driversSection(p)
+		@csatSection(p)
+		@workflowsSection(p)
+		<p class="mt-6"><a href="/settings/snapshot/attributes" class={ linkClass }>Self-reported Attributes</a></p>
+	}
+}
+
+templ organizationSection(p SnapshotSettingsPage) {
+	<section class="mt-8 rounded-lg border border-slate-200 bg-white p-5">
+		<h2 class="text-lg font-semibold">Organization name</h2>
+		<p class="mt-1 text-sm text-slate-600">Used wherever question text mentions your organization, for example "at Acme".</p>
+		<form method="post" action="/settings/organization" class="mt-3 flex gap-2">
+			<input type="hidden" name="view" value={ p.View }/>
+			<label for="organization_name" class="sr-only">Organization name</label>
+			<input
+				id="organization_name"
+				name="organization_name"
+				type="text"
+				value={ p.OrganizationName }
+				placeholder="Acme"
+				class="w-64 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+			/>
+			<button type="submit" class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-100">Save</button>
+		</form>
+	</section>
+}
+
+templ driversSection(p SnapshotSettingsPage) {
+	<section
+		class="mt-6 rounded-lg border border-slate-200 bg-white p-5"
+		x-data={ "{ count: " + strconv.Itoa(p.selectedCount()) + " }" }
+	>
+		<div class="flex flex-wrap items-baseline justify-between gap-2">
+			<div>
+				<h2 class="text-lg font-semibold">Drivers</h2>
+				<p class="mt-1 text-sm text-slate-600">
+					Select { strconv.Itoa(minRecommendedDrivers) } to { strconv.Itoa(maxRecommendedDrivers) } Drivers to keep the survey short.
+					<span
+						class="ml-1 font-medium"
+						:class={ "count < " + strconv.Itoa(minRecommendedDrivers) + " || count > " + strconv.Itoa(maxRecommendedDrivers) + " ? 'text-amber-700' : 'text-emerald-700'" }
+						x-text="count + ' selected'"
+					>{ strconv.Itoa(p.selectedCount()) } selected</span>
+				</p>
+			</div>
+			<nav class="flex rounded-md border border-slate-300 text-sm" aria-label="List view">
+				@viewLink(p.View, ViewCompact, "Compact")
+				@viewLink(p.View, ViewDetailed, "Detailed")
+			</nav>
+		</div>
+		<form method="post" action="/settings/snapshot/drivers" class="mt-4">
+			<input type="hidden" name="view" value={ p.View }/>
+			<ul
+				data-view={ p.View }
+				class="divide-y divide-slate-100 rounded-md border border-slate-200"
+				@change="count = $el.querySelectorAll('input[name=driver]:checked').length"
+			>
+				for _, d := range p.Drivers {
+					@driverRow(p.View, d)
+				}
+			</ul>
+			<button type="submit" class="mt-4 rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700">Save Driver selection</button>
+		</form>
+	</section>
+}
+
+templ viewLink(current, view, label string) {
+	if current == view {
+		<a href={ templ.SafeURL(viewURL(view)) } aria-current="page" class="bg-slate-800 px-3 py-1 text-white first:rounded-l-md last:rounded-r-md">{ label }</a>
+	} else {
+		<a href={ templ.SafeURL(viewURL(view)) } class="px-3 py-1 text-slate-700 first:rounded-l-md last:rounded-r-md hover:bg-slate-100">{ label }</a>
+	}
+}
+
+templ driverRow(view string, d survey.Driver) {
+	<li class="group relative px-4 py-3 focus-within:bg-slate-50 hover:bg-slate-50">
+		<label class="flex cursor-pointer items-start gap-3">
+			<input
+				type="checkbox"
+				name="driver"
+				value={ d.Key }
+				checked?={ d.Selected }
+				aria-describedby={ "tip-" + d.Key }
+				class="mt-1"
+			/>
+			<span class="flex-1">
+				<span class="font-medium">{ d.Name }</span>
+				if view == ViewDetailed {
+					<span class="mt-1 block text-sm text-slate-700">{ d.SurveyItem }</span>
+					<span class="mt-1 block text-xs text-slate-500">Vote label: { d.VoteLabel }</span>
+					if len(d.Workflows) > 0 {
+						<span class="mt-0.5 block text-xs text-slate-500">Related Workflows: { joinNames(d.Workflows) }</span>
+					}
+				}
+			</span>
+		</label>
+		@driverTooltip(d)
+	</li>
+}
+
+templ driverTooltip(d survey.Driver) {
+	<div
+		id={ "tip-" + d.Key }
+		role="tooltip"
+		class="invisible absolute top-full left-10 z-10 mt-1 w-96 max-w-[90vw] rounded-md border border-slate-200 bg-white p-3 text-sm opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+	>
+		<p class="font-medium text-slate-900">{ d.SurveyItem }</p>
+		<p class="mt-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Options</p>
+		<ul class="mt-1 flex flex-wrap gap-1">
+			for _, o := range d.Options {
+				<li class="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{ o.Label }</li>
+			}
+		</ul>
+		<p class="mt-1 text-xs">
+			<span class="font-semibold text-slate-500">Related Workflows:</span>
+			if len(d.Workflows) > 0 {
+				{ joinNames(d.Workflows) }
+			} else {
+				None
+			}
+		</p>
+	</div><!-- /tip -->
+}
+
+templ snapshotSchedule(p SnapshotSettingsPage) {
+	<section id="schedule" class="mt-6 rounded-lg border border-slate-200 bg-white p-5">
+		<h2 class="text-lg font-semibold">Next Snapshot</h2>
+		if p.Scheduled {
+			@successNotice("Snapshot scheduled.")
+		}
+		if p.Timing != nil && p.Timing.RescheduleRequired {
+			<p role="alert" class="mt-2 font-medium text-amber-800">Reschedule required · The Draft was paused because fewer than 3 People were eligible on the send date. Choose a new Monday to send it.</p>
+		} else if p.Timing != nil {
+			<p>Draft · { strconv.Itoa(p.Timing.DaysRemaining) } days remaining</p>
+			<p>Deadline: { p.Timing.Deadline.Format(survey.SnapshotDateLayout) } (Friday, through the end of the day UTC)</p>
+		}
+		<p class="mt-3 text-sm text-slate-700">
+			<strong>{ strconv.Itoa(p.Eligibility.Eligible) } eligible</strong>
+			<span> · { strconv.Itoa(p.Eligibility.WithoutTeam) } active without a Team</span>
+			if p.Eligibility.WithoutTeam > 0 {
+				<a class={ linkClass } href="/admin/people?team=none">Review People</a>
+			}
+		</p>
+		if !p.Eligibility.CanSchedule {
+			<p class="mt-2 text-sm text-amber-800" role="alert">{ survey.ErrInsufficientPopulation.Error() }</p>
+		}
+		if len(p.Eligibility.SmallTeams) > 0 {
+			<details class="mt-2 text-sm text-slate-700">
+				<summary class="cursor-pointer">Teams below the minimum group size ({ strconv.Itoa(len(p.Eligibility.SmallTeams)) })</summary>
+				<p class="mt-1">These Teams cannot reach 3 Responses on their own. Their Responses still count toward organization results.</p>
+				<ul class="mt-1">
+					for _, team := range p.Eligibility.SmallTeams {
+						<li data-small-team>{ team.Name } · { strconv.Itoa(team.Eligible) } eligible</li>
+					}
+				</ul>
+			</details>
+		}
+		<form method="post" action="/settings/snapshot/schedule" class="mt-3 flex flex-wrap items-end gap-3">
+			<input type="hidden" name="view" value={ p.View }/>
+			<label class="text-sm">
+				Send date (Monday, UTC)
+				<input class="block rounded-md border border-slate-300 px-3 py-1.5" required type="date" name="send_date"
+					if p.Timing != nil && !p.Timing.RescheduleRequired {
+						value={ p.Timing.SendDate.Format(survey.SnapshotDateLayout) }
+					}
+				/>
+			</label>
+			<label class="text-sm">
+				Response window
+				<select class="block rounded-md border border-slate-300 px-3 py-1.5" name="weeks">
+					<option value="1">1 week</option>
+					<option value="2" selected?={ p.Timing != nil && p.Timing.Weeks == 2 }>2 weeks</option>
+				</select>
+			</label>
+			<button disabled?={ !p.Eligibility.CanSchedule } class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">Save schedule</button>
+		</form>
+		@populationList(p.Eligibility.Population)
+	</section>
+}
+
+templ populationList(population []survey.PopulationEntry) {
+	<h3 class="mt-4 font-medium">Population ({ strconv.Itoa(len(population)) })</h3>
+	<ul data-snapshot-population class="mt-1 text-sm text-slate-700">
+		for _, entry := range population {
+			<li>{ entry.PersonName } · { entry.TeamName }</li>
+		}
+	</ul>
+}
+
+templ frozenSnapshot(s *survey.FrozenSnapshot, view string) {
+	<section class="mt-6 rounded-lg border border-slate-200 bg-white p-5">
+		<h2 class="text-lg font-semibold">{ s.State } Snapshot</h2>
+		<p>Send date: { s.Timing.SendDate.Format(survey.SnapshotDateLayout) }</p>
+		<p>Deadline: { s.Timing.Deadline.Format(survey.SnapshotDateLayout) } (UTC)</p>
+		if s.State == "Open" {
+			<h3 class="mt-4 font-medium">Response progress</h3>
+			<ul class="mt-2 max-w-2xl divide-y divide-slate-100">
+				@snapshotParticipationRow("Overall", &s.Responses)
+				for _, team := range s.ByTeam {
+					@snapshotParticipationRow(team.Name, &team.ResponseCount)
+				}
+			</ul>
+			<form id="close" class="mt-3" method="post" action={ "/settings/snapshot/" + strconv.Itoa(s.ID) + "/close" }>
+				<input type="hidden" name="view" value={ view }/>
+				<button type="submit" disabled?={ !s.CanClose() } class="rounded-md border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50">Close Snapshot</button>
+				<p class="mt-1 text-sm text-slate-600">{ closeAvailability(s) }</p>
+			</form>
+		}
+		<details class="mt-3">
+			<summary class="cursor-pointer">Frozen population and questions</summary>
+			@populationList(s.Population)
+			<h3 class="mt-4 font-medium">Questions</h3>
+			<ul class="mt-1 space-y-3 text-sm text-slate-700">
+				for _, question := range s.Questions {
+					<li>
+						<p class="font-medium">{ question.Name }</p>
+						<p>{ question.SurveyItem }</p>
+						<ul class="list-disc pl-5">
+							for _, option := range question.Options {
+								<li>{ option.Label }</li>
+							}
+						</ul>
+					</li>
+				}
+			</ul>
+		</details>
+	</section>
+}
+
+templ snapshotParticipationRow(label string, responses *survey.ResponseCount) {
+	<li class="grid gap-x-6 gap-y-1 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+		<span class="break-words text-sm text-slate-700">{ label }</span>
+		@participationBar(label, responses, false, nil)
+	</li>
+}
+
+templ reminderSettings(p SnapshotSettingsPage) {
+	<section class="mt-6 rounded-lg border border-slate-200 bg-white p-5">
+		<h2 class="text-lg font-semibold">Respondent reminders</h2>
+		<form class="mt-3" method="post" action="/settings/snapshot/reminders">
+			<input type="hidden" name="view" value={ p.View }/>
+			<label class="block text-sm">
+				Frequency
+				<select name="frequency" class="mt-1 block rounded-md border border-slate-300 px-3 py-1.5">
+					<option value="off" selected?={ p.Reminders.Frequency == notification.Off }>Off</option>
+					<option value="daily" selected?={ p.Reminders.Frequency == notification.Daily }>Daily</option>
+					<option value="every_other_day" selected?={ p.Reminders.Frequency == notification.EveryOtherDay }>Every other weekday</option>
+					<option value="deadline_only" selected?={ p.Reminders.Frequency == notification.DeadlineOnly }>Deadline day only</option>
+				</select>
+			</label>
+			<label class="mt-3 block text-sm">
+				Delivery time (recipient’s Slack timezone)
+				<input type="time" required name="delivery_time" value={ p.Reminders.DeliveryTime } class="mt-1 block rounded-md border border-slate-300 px-3 py-1.5"/>
+			</label>
+			<label class="mt-3 block text-sm">
+				Team lead progress frequency
+				<select name="team_frequency" class="mt-1 block rounded-md border border-slate-300 px-3 py-1.5">
+					<option value="off" selected?={ p.Reminders.TeamFrequency == notification.Off }>Off</option>
+					<option value="daily" selected?={ p.Reminders.TeamFrequency == notification.Daily }>Daily</option>
+					<option value="every_other_day" selected?={ p.Reminders.TeamFrequency == notification.EveryOtherDay }>Every other weekday</option>
+				</select>
+			</label>
+			<label class="mt-3 block text-sm">
+				<input type="checkbox" name="pre_snapshot_enabled" checked?={ p.Reminders.PreSnapshotEnabled }/>
+				Send Team leads a message 7 days before subsequent Snapshots
+			</label>
+			<label class="mt-3 block text-sm">
+				Pre-Snapshot Team lead message
+				<textarea name="pre_snapshot_message" rows="3" maxlength="3000" class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2">{ p.Reminders.PreSnapshotMessage }</textarea>
+			</label>
+			<button type="submit" class="mt-4 rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700">Save delivery settings</button>
+		</form>
+	</section>
+}
+
+templ workflowsSection(p SnapshotSettingsPage) {
+	<section
+		class="mt-6 rounded-lg border border-slate-200 bg-white p-5"
+		x-data={ "{ count: " + strconv.Itoa(p.selectedWorkflows()) + " }" }
+	>
+		<h2 class="text-lg font-semibold">Workflows</h2>
+		<p class="mt-1 text-sm text-slate-600">
+			Workflows are asked in the survey's last step, in real units.
+			Recommended: { strconv.Itoa(minRecommendedWorkflows) }–{ strconv.Itoa(maxRecommendedWorkflows) }.
+			<span
+				class="ml-1 font-medium"
+				:class={ "count < " + strconv.Itoa(minRecommendedWorkflows) + " || count > " + strconv.Itoa(maxRecommendedWorkflows) + " ? 'text-amber-700' : 'text-emerald-700'" }
+				x-text="count + ' selected'"
+			>{ strconv.Itoa(p.selectedWorkflows()) } selected</span>
+		</p>
+		<p class="mt-1 text-xs text-slate-500"><span aria-hidden="true">⏱</span> marks a Workflow that supports time loss: its annualized cost is shown in results.</p>
+		<form method="post" action="/settings/snapshot/workflows" class="mt-4">
+			<input type="hidden" name="view" value={ p.View }/>
+			<ul
+				class="divide-y divide-slate-100 rounded-md border border-slate-200"
+				@change="count = $el.querySelectorAll('input[name=workflow]:checked').length"
+			>
+				for _, w := range p.Workflows {
+					@workflowRow(p.View, w)
+				}
+			</ul>
+			<button type="submit" class="mt-4 rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700">Save Workflow selection</button>
+		</form>
+	</section>
+}
+
+templ workflowRow(view string, w survey.Workflow) {
+	<li data-workflow={ w.Key } class="group relative px-4 py-3 focus-within:bg-slate-50 hover:bg-slate-50">
+		<label class="flex cursor-pointer items-start gap-3">
+			<input
+				type="checkbox"
+				name="workflow"
+				value={ w.Key }
+				checked?={ w.Selected }
+				aria-describedby={ "workflow-tip-" + w.Key }
+				class="mt-1"
+			/>
+			<span class="flex-1">
+				<span class="font-medium">{ w.Name }</span>
+				if w.TimeLoss {
+					<span role="img" aria-label="Supports time loss" title="Supports time loss" class="ml-1">⏱</span>
+				}
+				if view == ViewDetailed {
+					<span class="mt-1 block text-sm text-slate-700">{ w.SurveyItem }</span>
+					<span class="mt-1 block text-xs text-slate-500">Optimal range: { optimalRange(w.OptimalMin, w.OptimalMax, w.Unit) } · { betterDirection(w.LowerIsBetter) }</span>
+					if len(w.Drivers) > 0 {
+						<span class="mt-0.5 block text-xs text-slate-500">Related Drivers: { joinNames(w.Drivers) }</span>
+					}
+				}
+			</span>
+		</label>
+		@workflowTooltip(w)
+	</li><!-- /workflow -->
+}
+
+templ workflowTooltip(w survey.Workflow) {
+	<div
+		id={ "workflow-tip-" + w.Key }
+		role="tooltip"
+		class="invisible absolute top-full left-10 z-10 mt-1 w-96 max-w-[90vw] rounded-md border border-slate-200 bg-white p-3 text-sm opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+	>
+		<p class="font-medium text-slate-900">{ w.SurveyItem }</p>
+		<p class="mt-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Options ({ w.Unit })</p>
+		<ul class="mt-1 flex flex-wrap gap-1">
+			for _, o := range w.Options {
+				<li class="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{ o.Label } = { number(o.Value) }</li>
+			}
+		</ul>
+		<p class="mt-2 text-xs"><span class="font-semibold text-slate-500">Optimal range:</span> { optimalRange(w.OptimalMin, w.OptimalMax, w.Unit) }</p>
+		<p class="mt-1 text-xs">{ betterDirection(w.LowerIsBetter) }</p>
+		if w.TimeLoss {
+			<p class="mt-1 text-xs">Supports time loss</p>
+		}
+		<p class="mt-1 text-xs">
+			<span class="font-semibold text-slate-500">Related Drivers:</span>
+			if len(w.Drivers) > 0 {
+				{ joinNames(w.Drivers) }
+			} else {
+				None
+			}
+		</p>
+	</div><!-- /workflow-tip -->
+}

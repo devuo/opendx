@@ -1,0 +1,85 @@
+package views
+
+import (
+	"strconv"
+
+	"github.com/devuo/opendx/internal/survey"
+)
+
+templ lifecycleMessages(p SnapshotSettingsPage) {
+	<section class="mt-6 rounded-lg border border-slate-200 bg-white p-5">
+		<h2 class="text-lg font-semibold">Lifecycle messages</h2>
+		<form class="mt-3" method="post" action="/settings/snapshot/messages" x-data="{ preview: false }">
+			<input type="hidden" name="view" value={ p.View }/>
+			<label class="block text-sm">
+				Sender
+				<select name="sender" class="mt-1 block rounded-md border border-slate-300 px-3 py-1.5">
+					<option value="">opendx bot</option>
+					for _, sender := range p.Senders {
+						if !sender.Deactivated {
+							<option value={ sender.SlackUserID } selected?={ p.Messages.Sender == sender.SlackUserID }>{ sender.Name }</option>
+						}
+					}
+				</select>
+			</label>
+			<div class="mt-4 inline-flex rounded-md border border-slate-300 text-sm" role="tablist" aria-label="Message editor"
+				@keydown.left.prevent="$el.querySelector('[aria-selected=false]').focus(); $el.querySelector('[aria-selected=false]').click()"
+				@keydown.right.prevent="$el.querySelector('[aria-selected=false]').focus(); $el.querySelector('[aria-selected=false]').click()">
+				<button type="button" class="rounded-l-md px-3 py-1 aria-selected:bg-slate-800 aria-selected:text-white"
+					id="lifecycle-write-tab" role="tab" aria-controls="lifecycle-write" aria-selected="true"
+					:aria-selected="!preview" :tabindex="preview ? -1 : 0" @click="preview = false">Write</button>
+				<button type="button" class="rounded-r-md px-3 py-1 aria-selected:bg-slate-800 aria-selected:text-white"
+					id="lifecycle-preview-tab" role="tab" aria-controls="lifecycle-preview" aria-selected="false"
+					:aria-selected="preview" :tabindex="preview ? 0 : -1" @click="preview = true"
+					hx-post="/settings/snapshot/messages/preview" hx-include="closest form" hx-target="#lifecycle-preview-content">Preview</button>
+			</div>
+			<div id="lifecycle-write" role="tabpanel" aria-labelledby="lifecycle-write-tab" x-show="!preview">
+				<p class="mt-2 text-sm text-slate-600">Use Slack markdown, such as *bold*, _italic_, ~strikethrough~, or &lt;https://example.com|link&gt;.</p>
+				@messageField("Snapshot begins", "begins", p.Messages.Begins)
+				@messageField("Snapshot closes", "closes", p.Messages.Closes)
+			</div>
+			<div id="lifecycle-preview" role="tabpanel" aria-labelledby="lifecycle-preview-tab" hidden :hidden="!preview">
+				<div id="lifecycle-preview-content" aria-live="polite"></div>
+			</div>
+			<button type="submit" class="mt-4 rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700">Save messages</button>
+		</form>
+	</section>
+}
+
+templ messageField(label, name, value string) {
+	<label class="mt-3 block text-sm">
+		{ label }
+		<textarea name={ name } rows="3" required maxlength={ strconv.Itoa(survey.LifecycleMessageLimit) }
+			class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2">{ value }</textarea>
+	</label>
+}
+
+templ LifecyclePreview(begins, closes string) {
+	@messagePreview("Snapshot begins", begins, "Take survey")
+	@messagePreview("Snapshot closes", closes, "View results")
+}
+
+templ messagePreview(label, text, action string) {
+	<div class="mt-3 rounded-md border border-slate-200 p-3 text-sm">
+		<p class="font-medium">{ label }</p>
+		<p class="mt-2 whitespace-pre-wrap break-words">
+			for _, part := range slackMarkdown(text) {
+				switch part.kind {
+					case "bold":
+						<strong>{ part.text }</strong>
+					case "italic":
+						<em>{ part.text }</em>
+					case "strike":
+						<s>{ part.text }</s>
+					case "code":
+						<code>{ part.text }</code>
+					case "link":
+						<a class="text-indigo-600 underline" href={ templ.URL(part.href) }>{ part.text }</a>
+					default:
+						{ part.text }
+				}
+			}
+		</p>
+		<span class="mt-2 inline-block rounded-md border border-slate-300 px-2 py-1">{ action }</span>
+	</div>
+}

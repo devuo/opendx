@@ -1,0 +1,228 @@
+package views
+
+import (
+	"fmt"
+	"net/url"
+	"strconv"
+
+
+	"github.com/devuo/opendx/internal/results"
+)
+
+templ DriversResults(sh Shell, report results.DriversReport, sort, direction string) {
+	@AppShell(sh, "Drivers results") {
+		<h1 class={ pageTitle }>Results</h1>
+		if len(report.Snapshots) == 0 {
+			<p class="mt-4 text-slate-600">No published Snapshots yet.</p>
+		} else {
+			@resultsTabs(report.Selection, "drivers")
+			@resultsControls(report.Selection, "/results") {
+				<input type="hidden" name="sort" value={ sort }/>
+				<input type="hidden" name="direction" value={ direction }/>
+			}
+			<section class={ card + " mt-6 p-5" }>
+				<h2 class="text-sm font-medium text-slate-600">Experience Index</h2>
+				if report.ExperienceIndex == nil {
+					<p class="mt-1 text-slate-600">Hidden</p>
+				} else {
+					<p class="mr-2 mt-1 inline-block text-3xl font-semibold tabular-nums">{ indexValue(report.ExperienceIndex) }</p>
+					if report.IndexChange != nil {
+						@indexChange(*report.IndexChange)
+					}
+				}
+			</section>
+			if len(report.Drivers) == 0 {
+				<p class="mt-4 text-slate-600">This Snapshot has no Drivers.</p>
+			} else {
+				<div class="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+					<div>
+						<div class={ card + " relative overflow-x-auto" }>
+							<table class="w-full text-left text-sm">
+								<thead class="border-b border-slate-100 bg-slate-50 text-slate-600">
+									<tr>
+										@driversSortHeader(report, "Driver", "driver", sort, direction)
+										@driversSortHeader(report, "Driver score", "score", sort, direction)
+										@driversSortHeader(report, "Responses", "responses", sort, direction)
+										<th scope="col" class="px-4 py-3">Score change</th>
+										@driversSortHeader(report, "Vote rank", "rank", sort, direction)
+										@driversSortHeader(report, "Comments", "comments", sort, direction)
+									</tr>
+								</thead>
+								<tbody class="divide-y divide-slate-200">
+									for _, driver := range report.Drivers {
+										<tr>
+											<th scope="row" class="px-4 py-3">
+												<a href={ templ.SafeURL((DriverPlan{Filter: report.Filter}).Path(DriverPath(report.SnapshotID, driver.Key, ""), false)) } class={ linkClass }>{ driver.Name }</a>
+												<p class="mt-1 font-normal text-slate-600">{ driver.SurveyItem }</p>
+											</th>
+											if driver.Score == nil {
+												<td class="px-4 py-3 text-slate-600">Hidden</td>
+												<td class="px-4 py-3 text-slate-600">Hidden</td>
+											} else {
+												<td class="px-4 py-3">
+													<span class="tabular-nums">{ percent(driver.Score.Value) }</span>
+													<progress class="block h-2 w-24 accent-indigo-600" aria-hidden="true" max="100" value={ strconv.FormatFloat(driver.Score.Value, 'f', -1, 64) }></progress>
+												</td>
+												<td class="px-4 py-3 tabular-nums">{ strconv.Itoa(driver.Score.SampleSize) }</td>
+											}
+											<td class="px-4 py-3 tabular-nums">
+												@comparisonBadge(driver.Comparison, "Driver score", "", false)
+											</td>
+											if driver.Votes == nil {
+												<td class="px-4 py-3 text-slate-600">Hidden</td>
+												<td class="px-4 py-3 text-slate-600">Hidden</td>
+											} else {
+												if driver.Votes.Rank == 0 {
+													<td class="px-4 py-3 text-slate-600">Unranked</td>
+												} else {
+													<td class="px-4 py-3 tabular-nums">{ strconv.Itoa(driver.Votes.Rank) }</td>
+												}
+												<td class="px-4 py-3 tabular-nums">{ strconv.Itoa(driver.Votes.CommentCount) }</td>
+											}
+										</tr>
+									}
+								</tbody>
+							</table>
+						</div>
+						@csvLink(DriversCSVPath(report, sort, direction))
+						<p class="mt-3 text-sm text-slate-600">Scores require three applicable ratings. Vote ranks and Comment counts cover the whole Snapshot and require three Responses covering the Driver.</p>
+					</div>
+					<aside class={ card + " p-4" } aria-labelledby="driver-comments">
+						<h2 id="driver-comments" class="font-semibold">Comments</h2>
+						if len(report.Comments) == 0 {
+							<p class="mt-2 text-sm text-slate-600">No visible Comments for this Snapshot.</p>
+						}
+						for _, comment := range report.Comments {
+							<article class="mt-3 border-t border-slate-200 pt-3">
+								<h3 class="text-sm font-medium">{ comment.Question }</h3>
+								<p class="text-sm text-slate-600">{ comment.Author }</p>
+								<p class="mt-2 whitespace-pre-wrap break-words text-sm">{ comment.Text }</p>
+							</article>
+						}
+					</aside>
+				</div>
+			}
+		}
+	}
+}
+
+// resultsQuery keeps the comparison and filter when moving between tabs.
+func resultsQuery(sel results.Selection) url.Values {
+	query := url.Values{}
+	if sel.Filter != "" {
+		query.Set("filter", sel.Filter)
+	}
+	if sel.ComparisonID != 0 {
+		query.Set("compare", strconv.Itoa(sel.ComparisonID))
+	}
+	return query
+}
+
+func resultsTabURL(sel results.Selection, tab string) string {
+	path := fmt.Sprintf("/results/%d", sel.SnapshotID)
+	if tab != "drivers" {
+		path += "/" + tab
+	}
+	query := resultsQuery(sel)
+	if tab == "heatmap" {
+		query.Del("filter")
+	}
+	if encoded := query.Encode(); encoded != "" {
+		path += "?" + encoded
+	}
+	return path
+}
+
+templ resultsTabs(sel results.Selection, current string) {
+	<nav class="mt-4 flex flex-wrap gap-1 border-b border-slate-200" aria-label="Results">
+		for _, tab := range []struct{ key, label string }{{"summary", "Summary"}, {"drivers", "Drivers"}, {"workflows", "Workflows"}, {"csat", "CSAT"}, {"allocation", "Allocation"}, {"heatmap", "Heatmap"}} {
+			if tab.key == current {
+				<a href={ templ.SafeURL(resultsTabURL(sel, tab.key)) } aria-current="page" class="-mb-px border-b-2 border-indigo-600 px-3 py-2 text-sm font-medium text-indigo-700">{ tab.label }</a>
+			} else {
+				<a href={ templ.SafeURL(resultsTabURL(sel, tab.key)) } class="px-3 py-2 text-sm text-slate-600 hover:text-slate-900">{ tab.label }</a>
+			}
+		}
+	</nav>
+}
+
+templ resultsControls(sel results.Selection, action string) {
+	<form action={ templ.SafeURL(action) } method="get" class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
+		@resultsSnapshotPicker(sel)
+		<span class="flex items-center gap-2">
+			<label for="results-filter" class="text-sm font-medium">Filter</label>
+			<select id="results-filter" name="filter" class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm">
+				<option value="">Everyone</option>
+				<optgroup label="Teams">
+					for _, option := range sel.Teams {
+						<option value={ option.Value } selected?={ option.Value == sel.Filter }>{ option.Label }</option>
+					}
+				</optgroup>
+				<optgroup label="Attributes">
+					for _, option := range sel.Attributes {
+						<option value={ option.Value } selected?={ option.Value == sel.Filter }>{ option.Label }</option>
+					}
+				</optgroup>
+			</select>
+		</span>
+		@resultsComparisonPicker(sel)
+		{ children... }
+		<button type="submit" class={ secondaryButton }>View Snapshot</button>
+	</form>
+}
+
+templ resultsSnapshotPicker(sel results.Selection) {
+	<span class="flex items-center gap-2">
+		<label for="results-snapshot" class="text-sm font-medium">Snapshot</label>
+		<select id="results-snapshot" name="snapshot" class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm">
+			for _, snapshot := range sel.Snapshots {
+				<option value={ strconv.Itoa(snapshot.ID) } selected?={ snapshot.ID == sel.SnapshotID }>{ ShortDate(snapshot.SendDate) }</option>
+			}
+		</select>
+	</span>
+}
+
+templ resultsComparisonPicker(sel results.Selection) {
+	<span class="flex items-center gap-2">
+		<label for="results-compare" class="text-sm font-medium">Compare to</label>
+		<select id="results-compare" name="compare" class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" disabled?={ len(sel.Comparisons) == 0 }>
+			if len(sel.Comparisons) == 0 {
+				<option>No older Snapshot</option>
+			}
+			for _, snapshot := range sel.Comparisons {
+				<option value={ strconv.Itoa(snapshot.ID) } selected?={ snapshot.ID == sel.ComparisonID }>{ ShortDate(snapshot.SendDate) }</option>
+			}
+		</select>
+	</span>
+}
+
+templ driversSortHeader(report results.DriversReport, label, column, sort, direction string) {
+	{{
+		next, current := "asc", "none"
+		if sort == column {
+			current = "ascending"
+			if direction == "asc" {
+				next = "desc"
+			} else {
+				current = "descending"
+			}
+		}
+		query := resultsQuery(report.Selection)
+		query.Set("sort", column)
+		query.Set("direction", next)
+	}}
+	<th scope="col" aria-sort={ current } class="px-4 py-3">
+		<a href={ templ.SafeURL(fmt.Sprintf("/results/%d?%s", report.SnapshotID, query.Encode())) } class={ linkClass }>
+			{ label }
+			if current == "ascending" {
+				<span aria-hidden="true">↑</span>
+			} else if current == "descending" {
+				<span aria-hidden="true">↓</span>
+			}
+		</a>
+	</th>
+}
+
+// csvLink downloads the table next to it as CSV, with the page's filters.
+templ csvLink(href string) {
+	<p class="mt-3 text-sm"><a href={ templ.SafeURL(href) } download data-csv class={ linkClass }>Download CSV</a></p>
+}

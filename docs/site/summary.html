@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Summary and comparisons · Documentation</title>
+<meta name="description" content="Read the Experience Index, Participation and Outcomes.">
+<link rel="icon" href="opendx.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#start">Skip to content</a>
+<header><div class="wrap">
+<a class="brand" href="index.html"><img alt="" src="opendx.svg" width="34" height="34">opendx</a>
+<span class="label">Documentation</span>
+<a class="repo" href="https://github.com/devuo/opendx"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.4.7-4.1-1.4-4.1-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.4-5.5-6a4.7 4.7 0 0 1 1.2-3.2 4.4 4.4 0 0 1 .1-3.2s1-.3 3.3 1.2a11 11 0 0 1 6 0C17.2 5 18.2 5.4 18.2 5.4a4.4 4.4 0 0 1 .1 3.2 4.7 4.7 0 0 1 1.2 3.2c0 4.6-2.8 5.7-5.5 6 .5.4.9 1.1.9 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>GitHub <span aria-hidden="true">↗</span></a>
+<button id="menu" aria-expanded="false" aria-controls="sections">Menu</button>
+</div></header>
+<div class="wrap layout">
+<nav id="sections" aria-label="Documentation">
+<a href="index.html#results">← Installation guide</a>
+<h2>Survey results</h2>
+<a href="summary.html" aria-current="page">Summary and comparisons</a>
+<a href="drivers.html">Drivers and Votes</a>
+<a href="workflows.html">Workflows</a>
+<a href="tools.html">CSAT and Allocation</a>
+<a href="heatmap.html">Filters and Heatmap</a>
+<a href="exports.html">Privacy and CSV exports</a>
+<h2>On this page</h2>
+<a href="#compare">Compare two Snapshots</a>
+<a href="#index">Experience Index</a>
+<a href="#participation">Participation and Votes</a>
+<a href="#outcomes">Outcomes</a>
+</nav>
+<main class="guide">
+<div id="start" class="crumb"><a href="index.html#results">Results</a> / 01 of 06</div>
+<h1>Summary and comparisons</h1>
+<p class="lead">Open <b>Results → Summary</b> after a Snapshot closes. The latest published Snapshot appears first. The examples below use synthetic data from 7 December 2026.</p>
+<figure>
+<a class="shot" href="images/summary.png" aria-label="Enlarge screenshot of summary"><img alt="17 of 18 Respondents finished. The Experience Index rose by 8.5 points while Participation fell by 6 percentage points." src="images/summary.png" width="1700" height="1175"><span aria-hidden="true">⤢</span></a>
+<figcaption>17 of 18 Respondents finished. The Experience Index rose by 8.5 points while Participation fell by 6 percentage points.</figcaption>
+</figure><section id="compare">
+<h2>Compare two Snapshots</h2>
+<ol>
+<li>Choose the newer date under <b>Snapshot</b>. Open Snapshots have no published results.</li>
+<li>Set <b>Filter</b> to Everyone, one Team or one Attribute value. opendx applies the selection to both dates.</li>
+<li>Under <b>Compare to</b>, choose an earlier Snapshot. The default is the immediately preceding published Snapshot. Select <b>View Snapshot</b>.</li>
+</ol>
+<p>Read each change as the selected value minus the comparison value. An increase from 40% to 50% is <b>+10 percentage points</b>. Use the trend chart to check whether the shift also appears across earlier Snapshots.</p>
+</section>
+<section id="index">
+<h2>Experience Index</h2>
+<p>opendx averages the available Driver scores on a 0–100 scale. Each Driver has equal weight. For scores of 80%, 60% and Hidden, the index is <b>(80 + 60) ÷ 2 = 70</b>. If every Driver is hidden, the index is Hidden too.</p>
+<p>The headline rounds to a whole number. Change uses the underlying values. Each Snapshot contributes its own available Drivers, so check the <a href="drivers.html">Drivers table</a> for added, archived or suppressed questions before interpreting a change.</p>
+</section>
+<section id="participation">
+<h2>Participation and Votes</h2>
+<p>Participation divides completed Responses by eligible Respondents. In this example, 17 ÷ 18 appears as <b>94%</b>. A partly answered survey does not count. A self-reported Attribute filter gives <b>N/A</b> because people who never answered cannot be assigned to that group.</p>
+<p><b>Top voted Drivers</b> lists what Respondents want improved across the entire Snapshot. Its scope stays the same when you filter the scores.</p>
+</section>
+<section id="outcomes">
+<h2>Outcomes</h2>
+<p>Speed, Quality, Ease of delivery and Energy show the share of answers in the top two options on a five-point scale. For example, 7 favorable answers out of 17 give a Speed score of 41.2%.</p>
+<p><b>Weekly time loss</b> averages the reported percentage of the week lost. opendx counts “50% or more” as 50%. Lower is better. A rise to 32.1% means more time lost, even when the Experience Index rises.</p>
+</section>
+<footer><a href="#start">Back to top ↑</a><a href="drivers.html">Drivers and Votes →</a></footer>
+</main></div>
+<dialog aria-label="Screenshot viewer"><button aria-label="Close screenshot">×</button><img alt=""></dialog>
+</body></html>

@@ -1,0 +1,202 @@
+package views
+
+import (
+	"time"
+
+	"github.com/devuo/opendx/internal/ent"
+	"github.com/devuo/opendx/internal/people"
+	"github.com/devuo/opendx/internal/slack"
+)
+
+// Viewer is the signed-in Person as the views show them.
+type Viewer struct {
+	Name  string
+	Email string
+	Admin bool
+}
+
+// LoginOption is a Person the dev login can sign in as.
+type LoginOption struct {
+	SlackUserID string
+	Name        string
+	Email       string
+}
+
+templ DevLogin(people []LoginOption) {
+	@brandLayout("Dev login") {
+		<h1 class="text-2xl font-semibold tracking-tight">Dev login</h1>
+		<p class="mt-2 text-sm text-slate-600">Sign in as any seeded Person. This page only exists in local development.</p>
+		if len(people) == 0 {
+			<p class="mt-6 text-slate-600">There are no People yet. Run <code>go run ./cmd/opendx seed</code> to add fake ones.</p>
+		}
+		<ul class="mt-6 divide-y divide-slate-200 rounded-md border border-slate-200 bg-white">
+			for _, p := range people {
+				<li class="flex items-center justify-between px-4 py-3">
+					<div>
+						<div class="font-medium">{ p.Name }</div>
+						<div class="text-sm text-slate-500">{ p.Email } · { p.SlackUserID }</div>
+					</div>
+					<form method="post" action="/dev/login">
+						<input type="hidden" name="slack_user_id" value={ p.SlackUserID }/>
+						<button type="submit" class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700">Sign in</button>
+					</form>
+				</li>
+			}
+		</ul>
+	}
+}
+
+templ SlackOutbox(deliveries []slack.Delivery) {
+	@layout("Slack outbox") {
+		<a class="text-indigo-600 underline" href="/">Back to opendx</a>
+		<h1 class="mt-4 text-2xl font-semibold">Slack outbox</h1>
+		if len(deliveries) == 0 {
+			<p class="mt-4 text-slate-600">No messages yet.</p>
+		}
+		for _, delivery := range deliveries {
+			<article class="mt-4 rounded-md border border-slate-200 bg-white p-4">
+				<p><strong>To</strong> { delivery.Recipient }</p>
+				if delivery.SenderName != "" {
+					<p><strong>From</strong> { delivery.SenderName }</p>
+				}
+				if delivery.SenderAvatarURL != "" {
+					<p class="break-all text-sm text-slate-600"><strong>Avatar</strong> { delivery.SenderAvatarURL }</p>
+				}
+				<p class="mt-2 whitespace-pre-wrap break-words">{ delivery.Text }</p>
+				if delivery.Action != nil {
+					<a class="text-indigo-600 underline" href={ templ.URL(delivery.Action.URL) }>{ delivery.Action.Label }</a>
+				}
+			</article>
+		}
+	}
+}
+
+templ Login(slack bool, devLogin bool, slackURL string) {
+	@brandLayout("Sign in") {
+		<h1 class="text-2xl font-semibold tracking-tight">Sign in to opendx</h1>
+		if slack {
+			<p class="mt-6">
+				<a href={ slackURL } class="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700">Sign in with Slack</a>
+			</p>
+		} else {
+			<p class="mt-6 text-slate-600">Sign in with Slack isn't set up for this opendx yet.</p>
+		}
+		if devLogin {
+			<p class="mt-4"><a href="/dev/login" class="text-indigo-600 underline hover:text-indigo-800">Dev login</a></p>
+		}
+	}
+}
+
+// Message is a page that tells the person one thing, such as why they can't
+// do what they tried.
+templ Message(title, text string) {
+	@brandLayout(title) {
+		<h1 class="text-2xl font-semibold tracking-tight">{ title }</h1>
+		<p class="mt-4 text-slate-600">{ text }</p>
+		<p class="mt-6"><a href="/" class="text-indigo-600 underline hover:text-indigo-800">Back to opendx</a></p>
+	}
+}
+
+// SignInRequired is shown, with status 403, to signed-out browsers on
+// Admin-only pages.
+templ SignInRequired() {
+	@brandLayout("Sign in required") {
+		<h1 class="text-2xl font-semibold tracking-tight">Sign in required</h1>
+		<p class="mt-4 text-slate-600">Only signed-in Admins can open this page.</p>
+		<p class="mt-6"><a href="/login" class="text-indigo-600 underline hover:text-indigo-800">Sign in</a></p>
+	}
+}
+
+// PersonRow is a Person on the People admin page.
+type PersonRow struct {
+	*ent.Person
+	// Me is the Admin looking at the page.
+	Me bool
+	// Team is the Person's Team, or nil.
+	Team *people.TeamRef
+	// Attributes are the Person's HR Attributes.
+	Attributes []people.Attribute
+}
+
+const PeopleWithoutTeamURL = "/admin/people?team=none"
+
+templ AdminPeople(sh Shell, people []PersonRow, noTeam, synced bool) {
+	@AppShell(sh, "People") {
+		<div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+			<div class="min-w-0">
+				<h1 class="text-xl font-semibold tracking-tight text-slate-900">People</h1>
+				<p class="mt-0.5 text-sm text-slate-500">Admins can change settings, Teams, People, Snapshots and Nudges. Everyone else can only read published results.</p>
+			</div>
+			<form method="post" action="/admin/people/sync">
+				<button type="submit" class={ secondaryButton }>Sync now</button>
+			</form>
+		</div>
+		if synced {
+			@successNotice("People synced from Slack.")
+		}
+		<nav aria-label="Filter People by Team" class="mb-4 flex gap-4 text-sm">
+			<a href="/admin/people" class={ linkClass, templ.KV("font-semibold underline", !noTeam) } if !noTeam { aria-current="page" }>All People</a>
+			<a href={ templ.SafeURL(PeopleWithoutTeamURL) } class={ linkClass, templ.KV("font-semibold underline", noTeam) } if noTeam { aria-current="page" }>No Team</a>
+		</nav>
+		if noTeam && len(people) == 0 {
+			<p class="text-sm text-slate-600">No People without a Team.</p>
+		}
+		<ul class={ card + " divide-y divide-slate-100" }>
+			for _, p := range people {
+				<li class="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-start sm:justify-between">
+					<div class="flex min-w-0 items-start gap-3">
+						if p.AvatarURL != "" {
+							<img src={ p.AvatarURL } alt="" width="32" height="32" class="size-8 shrink-0 rounded-full"/>
+						} else {
+							@avatar(p.Name, "size-8 text-xs")
+						}
+						<div class="min-w-0">
+							<p class="text-sm font-medium">
+								<a href={ templ.SafeURL(personURL(p.SlackUserID)) } class={ textLink }>{ p.Name }</a>
+								if p.Me {
+									<span class="font-normal text-slate-500">(you)</span>
+								}
+								if p.Admin {
+									<span class="ml-1 rounded-full bg-indigo-50 px-1.5 py-px text-[11px] font-medium text-indigo-700">Admin</span>
+								}
+							</p>
+							<p class="break-words text-xs text-slate-500">{ p.Email } · { p.SlackUserID } { p.Timezone }</p>
+							<p class="mt-0.5 text-sm text-slate-700" data-person-team>
+								if p.Team != nil {
+									{ pathLabel(p.Team.Path) }
+								} else {
+									<span class="text-slate-400">No Team</span>
+								}
+							</p>
+							if len(p.Attributes) > 0 {
+								<p class="text-xs text-slate-500">
+									for i, a := range p.Attributes {
+										if i > 0 {
+											{ ", " }
+										}
+										{ a.Key }: { a.Value }
+									}
+								</p>
+							}
+							if p.Deactivated && p.DeactivatedAt != nil {
+								<p class="text-xs text-slate-500">Deactivated <time datetime={ p.DeactivatedAt.UTC().Format(time.RFC3339) }>{ p.DeactivatedAt.UTC().Format(time.RFC1123) }</time></p>
+							}
+							if !p.Deactivated && p.ReactivatedAt != nil {
+								<p class="text-xs text-slate-500">Reactivated <time datetime={ p.ReactivatedAt.UTC().Format(time.RFC3339) }>{ p.ReactivatedAt.UTC().Format(time.RFC1123) }</time></p>
+							}
+						</div>
+					</div>
+					<form method="post" action={ templ.SafeURL("/admin/people/" + p.SlackUserID + "/admin") } class="shrink-0 pl-11 sm:pl-0">
+						if p.Admin {
+							<input type="hidden" name="admin" value="false"/>
+							<button type="submit" class={ smallButton }>Remove Admin</button>
+						} else {
+							<input type="hidden" name="admin" value="true"/>
+							<button type="submit" class={ smallButton }>Make Admin</button>
+						}
+					</form>
+				</li>
+			}
+		</ul>
+	}
+}

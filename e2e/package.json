@@ -1,0 +1,11 @@
+{
+  "name": "opendx-e2e",
+  "private": true,
+  "description": "Playwright journeys against the local release simulator (cmd/opendx-sim). See docs/simulator.md.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

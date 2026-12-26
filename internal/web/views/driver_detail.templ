@@ -1,0 +1,217 @@
+package views
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/devuo/opendx/internal/results"
+)
+
+// DriverTabs are the Driver detail tabs; the first is served at the base path.
+var DriverTabs = []struct{ Slug, Label string }{
+	{"", "Overview"}, {"breakdowns", "Breakdowns"}, {"votes", "Votes"}, {"workflows", "Related workflows"}, {"comments", "Comments"},
+}
+
+func DriverPath(snapshotID int, key, tab string) string {
+	path := fmt.Sprintf("/results/%d/drivers/%s", snapshotID, key)
+	if tab != "" {
+		path += "/" + tab
+	}
+	return path
+}
+
+templ DriverDetail(sh Shell, d results.DriverDetail, tab string, plan DriverPlan) {
+	@AppShell(sh, d.Name+" · Drivers") {
+		<a href={ templ.SafeURL(plan.Path(fmt.Sprintf("/results/%d", d.Snapshot.ID), false)) } class={ moreLink }><span aria-hidden="true">←</span> Drivers</a>
+		<h1 class={ pageTitle + " mt-2" }>{ d.Name }</h1>
+		<p class="mt-1 text-sm text-slate-600">Snapshot { ShortDate(d.Snapshot.SendDate) }</p>
+		<nav class="mt-6 flex flex-wrap gap-1 border-b border-slate-200" aria-label="Driver detail">
+			for _, t := range DriverTabs {
+				if t.Slug == tab {
+					<a aria-current="page" href={ templ.SafeURL(plan.Path(DriverPath(d.Snapshot.ID, d.Key, t.Slug), false)) } class="-mb-px border-b-2 border-indigo-600 px-3 py-2 text-sm font-medium text-indigo-700">{ t.Label }</a>
+				} else {
+					<a href={ templ.SafeURL(plan.Path(DriverPath(d.Snapshot.ID, d.Key, t.Slug), false)) } class="px-3 py-2 text-sm text-slate-600 hover:text-slate-900">{ t.Label }</a>
+				}
+			}
+		</nav>
+		<section class={ card + " mt-6 p-5" }>
+			<h2 class="text-sm font-medium text-slate-600">Survey item</h2>
+			<p class="mt-1">{ d.SurveyItem }</p>
+		</section>
+		switch tab {
+			case "breakdowns":
+				@driverBreakdowns(d)
+			case "votes":
+				@driverVotes(d)
+			case "workflows":
+				@driverRelatedWorkflows(d)
+			case "comments":
+				@driverComments(d)
+			default:
+				<div class="mt-4 flex flex-wrap items-center gap-3">
+                    <a href={ templ.SafeURL(plan.Path(DriverPath(d.Snapshot.ID, d.Key, ""), true)) } download data-driver-plan class={ secondaryButton }>Download action plan (Markdown)</a>
+                    <span class="text-sm text-slate-600">{ plan.Scope() } · { plan.Baseline() }</span>
+                </div>
+                if plan.Filter != "" {
+                    <p class="mt-2 text-sm text-slate-600">The plan uses the selected filter and omits its label. The results below cover the entire organization.</p>
+                }
+                @driverOverview(d)
+		}
+	}
+}
+
+templ driverOverview(d results.DriverDetail) {
+	<div class="mt-6 grid gap-6 sm:grid-cols-2">
+		<section class={ card + " p-5" }>
+			<h2 class="text-sm font-medium text-slate-600">Driver score</h2>
+			if d.Score == nil {
+				<p class="mt-1 text-slate-600">Hidden</p>
+			} else {
+				<p class="mt-1 text-3xl font-semibold tabular-nums">{ percent(d.Score.Value) }</p>
+			}
+		</section>
+		<section class={ card + " p-5" }>
+			<h2 class="text-sm font-medium text-slate-600">Scoring method</h2>
+			<p class="mt-1 font-medium">Percent favorable</p>
+			<p class="mt-1 text-sm text-slate-600">
+				The share of applicable ratings that are Very often or Always.
+				if d.Score != nil {
+					{ " Based on " + strconv.Itoa(d.Score.SampleSize) + " applicable ratings." }
+				}
+			</p>
+		</section>
+	</div>
+	<section class={ card + " mt-6 p-5" }>
+		<h2 class="font-semibold">Distribution</h2>
+		<p class="text-sm text-slate-600">Bad is Never or Rarely, So-so is Sometimes, Good is Very often or Always.</p>
+		if d.Distribution == nil {
+			<p class="mt-2 text-slate-600">Hidden: fewer than three applicable ratings.</p>
+		} else {
+			<div class="mt-4">
+				@distributionSVG(newDistributionChart(*d.Distribution))
+			</div>
+		}
+	</section>
+	<section class={ card + " mt-6 p-5" }>
+		<h2 class="font-semibold">Average rating</h2>
+		<p class="text-sm text-slate-600">From 1 (Never) to 5 (Always), across Snapshots that asked this Driver.</p>
+		<div class={ chartRegion } tabindex="0" role="region" aria-label="Average rating chart">
+			@averageTrendSVG(newAverageTrendChart(d.Trend))
+		</div>
+	</section>
+	<section class={ card + " mt-6 p-5" }>
+		<h2 class="font-semibold">Distribution trend</h2>
+		<div class={ chartRegion } tabindex="0" role="region" aria-label="Distribution trend chart">
+			@distributionTrendSVG(newDistributionTrendChart(d.Trend))
+		</div>
+		<details class="mt-2 text-sm">
+			<summary class="cursor-pointer rounded py-3 font-medium text-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600">View average and distribution by Snapshot</summary>
+			<dl class="divide-y divide-slate-100">
+				for _, pt := range d.Trend {
+					<div class="flex flex-wrap justify-between gap-2 py-2">
+						<dt class="font-medium">{ ShortDate(pt.Snapshot.SendDate) }</dt>
+						<dd class="tabular-nums text-slate-700">
+							if !pt.Asked {
+								Not asked
+							} else if dist := pt.Distribution; dist != nil {
+								{ fmt.Sprintf("Average %.1f · Bad %s · So-so %s · Good %s", dist.Average, percent(dist.Bad), percent(dist.SoSo), percent(dist.Good)) }
+							} else {
+								Hidden
+							}
+						</dd>
+					</div>
+				}
+			</dl>
+		</details>
+	</section>
+}
+
+const chartRegion = "mt-4 overflow-x-auto rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+
+templ driverBreakdowns(d results.DriverDetail) {
+	<div class={ card + " mt-6 relative overflow-x-auto" }>
+		<table class="w-full text-left text-sm">
+			<thead class="border-b border-slate-100 bg-slate-50 text-slate-600">
+				<tr>
+					<th scope="col" class="px-4 py-3">Team</th>
+					<th scope="col" class="px-4 py-3">Driver score</th>
+					<th scope="col" class="px-4 py-3">
+						if d.BreakdownBaseline == nil {
+							Score change
+						} else {
+							{ "Change since " + ShortDate(d.BreakdownBaseline.SendDate) }
+						}
+					</th>
+					<th scope="col" class="px-4 py-3">Votes</th>
+					<th scope="col" class="px-4 py-3">Applicable ratings</th>
+				</tr>
+			</thead>
+			<tbody class="divide-y divide-slate-200">
+				for _, row := range d.Breakdowns {
+					<tr>
+						<th scope="row" class="px-4 py-3 font-medium" style={ fmt.Sprintf("padding-left: %.1frem", 1+1.25*float64(row.Depth)) }>{ row.Name }</th>
+						if row.Score == nil {
+							<td class="px-4 py-3 text-slate-600">Hidden</td>
+						} else {
+							<td class="px-4 py-3 tabular-nums">{ percent(row.Score.Value) }</td>
+						}
+						<td class="px-4 py-3 tabular-nums">
+							@comparisonBadge(row.Comparison, "Driver score", "", false)
+						</td>
+						if row.Votes == nil {
+							<td class="px-4 py-3 text-slate-600">Hidden</td>
+						} else {
+							<td class="px-4 py-3 tabular-nums">{ strconv.Itoa(*row.Votes) }</td>
+						}
+						if row.Score == nil {
+							<td class="px-4 py-3 text-slate-600">Hidden</td>
+						} else {
+							<td class="px-4 py-3 tabular-nums">{ strconv.Itoa(row.Score.SampleSize) }</td>
+						}
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+	if len(d.Breakdowns) == 0 {
+		<p class="mt-3 text-slate-600">No Team has three Responses covering this Driver.</p>
+	}
+	@csvLink(DriverPath(d.Snapshot.ID, d.Key, "breakdowns") + "?format=csv")
+	<p class="mt-3 text-sm text-slate-600">Each Team includes its sub-Teams. Teams with fewer than three Responses covering this Driver are not shown. Votes counts the Votes whose Comments you can see.</p>
+}
+
+templ driverVotes(d results.DriverDetail) {
+	<section class={ card + " mt-6 p-5" } x-data="{ all: false }">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<h2 class="font-semibold">Vote rank</h2>
+			<label class="flex items-center gap-2 text-sm">
+				<input type="checkbox" x-model="all" class="accent-indigo-600"/>
+				Highlight all
+			</label>
+		</div>
+		<p class="text-sm text-slate-600">Rank 1 is the Driver with the most Votes in a Snapshot. Ranks need three Responses covering the Driver.</p>
+		if len(d.VoteRanks) == 0 {
+			<p class="mt-4 text-slate-600">No ranked Votes yet.</p>
+		} else {
+			<div class={ chartRegion } tabindex="0" role="region" aria-label="Vote rank chart">
+				@bumpSVG(newBumpChart(d.VoteSnapshots, d.VoteRanks, d.Key))
+			</div>
+		}
+	</section>
+}
+
+templ driverComments(d results.DriverDetail) {
+	<section class={ card + " mt-6 p-5" }>
+		<h2 class="font-semibold">Comments</h2>
+		if len(d.Comments) == 0 {
+			<p class="mt-2 text-sm text-slate-600">No visible Comments on this Driver in this Snapshot.</p>
+		}
+		for _, comment := range d.Comments {
+			<article class="mt-3 border-t border-slate-200 pt-3">
+				<p class="text-sm font-medium">{ comment.Author }</p>
+				<p class="mt-2 whitespace-pre-wrap break-words text-sm">{ strings.TrimSpace(comment.Text) }</p>
+			</article>
+		}
+	</section>
+}

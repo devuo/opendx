@@ -1,0 +1,70 @@
+rule_files:
+  - opendx.rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: Operational faults stay scoped to the affected app
+    interval: 1m
+    input_series:
+      - series: 'up{job="opendx",app="offline",instance="a"}'
+        values: '0x10'
+      - series: 'up{job="opendx",app="live",instance="b"}'
+        values: '1x10'
+      - series: 'opendx_scheduler_pass_age_seconds{job="opendx",app="live"}'
+        values: '0+60x10'
+      - series: 'opendx_slack_api_errors_total{job="opendx",app="live",method="chat.postMessage"}'
+        values: '0+1x10'
+      - series: 'opendx_http_requests_total{job="opendx",app="live",code="503",method="GET"}'
+        values: '0+2x10'
+      - series: 'opendx_http_requests_total{job="opendx",app="healthy",code="404",method="GET"}'
+        values: '0+20x10'
+      - series: 'opendx_scheduler_pass_age_seconds{job="other",app="elsewhere"}'
+        values: '900x10'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: OpenDXScrapeUnavailable
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: OpenDXSchedulerStalled
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: OpenDXScrapeUnavailable
+        exp_alerts:
+          - exp_labels: {app: offline, severity: critical}
+            exp_annotations:
+              summary: Check opendx process health and private metrics connectivity.
+      - eval_time: 10m
+        alertname: OpenDXSchedulerStalled
+        exp_alerts:
+          - exp_labels: {app: live, severity: warning}
+            exp_annotations:
+              summary: Check for a long Slack batch or stalled scheduler.
+      - eval_time: 10m
+        alertname: OpenDXSlackErrors
+        exp_alerts:
+          - exp_labels: {app: live, method: chat.postMessage, severity: warning}
+            exp_annotations:
+              summary: Review Slack failures and delivery status before retrying.
+      - eval_time: 10m
+        alertname: OpenDXHTTPServerErrors
+        exp_alerts:
+          - exp_labels: {app: live, severity: warning}
+            exp_annotations:
+              summary: Inspect opendx server errors and database health.
+  - name: A healthy scheduler and occasional failures stay quiet
+    interval: 1m
+    input_series:
+      - series: 'up{job="opendx",app="live"}'
+        values: '1x10'
+      - series: 'opendx_scheduler_pass_age_seconds{job="opendx",app="live"}'
+        values: '20x10'
+      - series: 'opendx_slack_api_errors_total{job="opendx",app="live",method="users.list"}'
+        values: '0x4 1x5'
+      - series: 'opendx_http_requests_total{job="opendx",app="live",code="500"}'
+        values: '0x4 1x5'
+    alert_rule_test:
+      - {eval_time: 10m, alertname: OpenDXScrapeUnavailable, exp_alerts: []}
+      - {eval_time: 10m, alertname: OpenDXSchedulerStalled, exp_alerts: []}
+      - {eval_time: 10m, alertname: OpenDXSlackErrors, exp_alerts: []}
+      - {eval_time: 10m, alertname: OpenDXHTTPServerErrors, exp_alerts: []}

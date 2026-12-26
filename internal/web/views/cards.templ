@@ -1,0 +1,98 @@
+package views
+
+import (
+	"fmt"
+	"strconv"
+
+	"github.com/devuo/opendx/internal/results"
+	"github.com/devuo/opendx/internal/survey"
+)
+
+// cardError tells that one card could not be loaded, while the rest of the
+// page still renders.
+templ cardError(message string) {
+	<p class="px-5 py-4 text-sm text-slate-600" role="status">{ message }</p>
+}
+
+templ successNotice(message string) {
+	<p class="my-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800" role="status">{ message }</p>
+}
+
+// changeBadge shows the direction and value of a Change, with a colour indicating improvement.
+templ changeBadge(m movement, small bool) {
+	<span class={ "inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-md font-medium tabular-nums ring-1 ring-inset", m.Class, templ.KV("px-1.5 py-0.5 text-xs", !small), templ.KV("px-1 py-px text-[11px] leading-4", small) } title={ m.Label }>
+		<span aria-hidden="true">{ m.Arrow }</span>
+		<span aria-hidden="true">{ m.Text }</span>
+		<span class="sr-only">{ m.Label }</span>
+	</span>
+}
+
+templ comparisonBadge(comparison *results.DriverComparison, name, unit string, lowerIsBetter bool) {
+	if comparison == nil {
+		N/A
+	} else if comparison.Delta == nil {
+		Hidden
+	} else {
+		@changeBadge(describeChange(*comparison.Delta, name, unit, lowerIsBetter), true)
+	}
+}
+
+// indexChange is the Change badge of an Experience Index.
+templ indexChange(d float64) {
+	@changeBadge(moveOf(d, ""), false)
+}
+
+// participationBar shows Participation as a bar with its share and counts.
+// hidden is set when it is too small to show; change is its Change in
+// percentage points, if known.
+templ participationBar(label string, rc *survey.ResponseCount, hidden bool, change *int) {
+	if hidden {
+		<span class="text-xs text-slate-500">Hidden</span>
+	} else if rc == nil || rc.Total == 0 {
+		<span class="text-xs text-slate-400">—</span>
+	} else {
+		{{ pct := share(rc.Finished, rc.Total) }}
+		<span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+			<span class="h-1.5 flex-1 basis-8 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={ label + " Participation" } aria-valuetext={ fmt.Sprintf("%d of %d", rc.Finished, rc.Total) } aria-valuenow={ strconv.Itoa(pct) }>
+				<span class={ "block h-full rounded-full", templ.KV("bg-amber-400", pct < UnderHalfParticipation), templ.KV("bg-indigo-400", pct >= UnderHalfParticipation) } style={ widthStyle(pct) }></span>
+			</span>
+			<span class="w-20 shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-slate-500"><span class="font-medium text-slate-700">{ strconv.Itoa(pct) }%</span> { fmt.Sprintf("%d/%d", rc.Finished, rc.Total) }</span>
+			if pct < UnderHalfParticipation {
+				<span class="text-xs text-amber-800">Under half</span>
+			}
+			if change != nil {
+				<span class="flex w-16 shrink-0 justify-end">
+					if *change != 0 {
+						@changeBadge(moveOf(float64(*change), "pts"), true)
+					}
+				</span>
+			}
+		</span>
+	}
+}
+
+// pageHeader is the heading of a page on the app shell, with an optional
+// link back to its parent page and a short description.
+templ pageHeader(title, back, backLabel, description string) {
+	<div class="mb-6">
+		if back != "" {
+			<a href={ templ.SafeURL(back) } class={ moreLink + " mb-2" }><span aria-hidden="true">←</span> { backLabel }</a>
+		}
+		<h1 class="text-xl font-semibold tracking-tight text-slate-900">{ title }</h1>
+		if description != "" {
+			<p class="mt-0.5 text-sm text-slate-500">{ description }</p>
+		}
+	</div>
+}
+
+// cardSection is a titled card, for a group of details or one form.
+templ cardSection(title string) {
+	<section class={ card + " mt-5" }>
+		<div class={ cardHead }>
+			<h2 class={ cardTitle }>{ title }</h2>
+		</div>
+		<div class={ cardBody }>
+			{ children... }
+		</div>
+	</section>
+}

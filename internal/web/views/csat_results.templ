@@ -1,0 +1,211 @@
+package views
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/devuo/opendx/internal/results"
+)
+
+// CSATTabs are the CSAT detail tabs; the first is served at the base path.
+var CSATTabs = []struct{ Slug, Label string }{
+	{"", "Overview"}, {"breakdowns", "Breakdowns"}, {"comments", "Comments"},
+}
+
+func CSATPath(snapshotID int, key, tab string) string {
+	path := fmt.Sprintf("/results/%d/csat/%s", snapshotID, key)
+	if tab != "" {
+		path += "/" + tab
+	}
+	return path
+}
+
+templ CSATResults(sh Shell, report results.CSATReport) {
+	@AppShell(sh, "CSAT results") {
+		<h1 class={ pageTitle }>Results</h1>
+		if len(report.Snapshots) == 0 {
+			<p class="mt-4 text-slate-600">No published Snapshots yet.</p>
+		} else {
+			@resultsTabs(report.Selection, "csat")
+			@resultsControls(report.Selection, "/results/csat")
+			if len(report.Items) == 0 {
+				<p class="mt-6 text-slate-600">This Snapshot has no CSAT items.</p>
+			} else {
+				<div class={ card + " mt-6 relative overflow-x-auto" }>
+					<table class="w-full text-left text-sm">
+						<thead class="border-b border-slate-100 bg-slate-50 text-slate-600">
+							<tr>
+								<th scope="col" class="px-4 py-3">CSAT item</th>
+								<th scope="col" class="px-4 py-3">CSAT score</th>
+								<th scope="col" class="px-4 py-3">Score change</th>
+								<th scope="col" class="px-4 py-3">Applicable ratings</th>
+								<th scope="col" class="px-4 py-3">Comments</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-slate-200">
+							for _, item := range report.Items {
+								<tr>
+									<th scope="row" class="px-4 py-3">
+										<a href={ templ.SafeURL(CSATPath(report.SnapshotID, item.Key, "")) } class={ linkClass }>{ item.Name }</a>
+										if item.Description != "" {
+											<p class="mt-1 font-normal text-slate-600">{ item.Description }</p>
+										}
+									</th>
+									if item.Score == nil {
+										<td class="px-4 py-3 text-slate-600">Hidden</td>
+									} else {
+										<td class="px-4 py-3">
+											<span class="tabular-nums">{ percent(item.Score.Value) }</span>
+											<progress class="block h-2 w-24 accent-indigo-600" aria-hidden="true" max="100" value={ strconv.FormatFloat(item.Score.Value, 'f', -1, 64) }></progress>
+										</td>
+									}
+									<td class="px-4 py-3 tabular-nums">
+										@comparisonBadge(item.Comparison, "CSAT score", "pts", false)
+									</td>
+									if item.Score == nil {
+										<td class="px-4 py-3 text-slate-600">Hidden</td>
+									} else {
+										<td class="px-4 py-3 tabular-nums">{ strconv.Itoa(item.Score.SampleSize) }</td>
+									}
+									<td class="px-4 py-3 tabular-nums">{ strconv.Itoa(item.CommentCount) }</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+				@csvLink(CSATCSVPath(report))
+				<p class="mt-3 text-sm text-slate-600">CSAT score is the share of applicable ratings that are Satisfied or Very satisfied. Not applicable answers are left out, and scores require three applicable ratings. Comments counts the Comments you can see, across the whole Snapshot.</p>
+			}
+		}
+	}
+}
+
+templ CSATDetail(sh Shell, d results.CSATDetail, tab string) {
+	@AppShell(sh, d.Name+" · CSAT") {
+		<a href={ templ.SafeURL(fmt.Sprintf("/results/%d/csat", d.Snapshot.ID)) } class={ moreLink }><span aria-hidden="true">←</span> CSAT</a>
+		<h1 class={ pageTitle + " mt-2" }>{ d.Name }</h1>
+		<p class="mt-1 text-sm text-slate-600">Snapshot { ShortDate(d.Snapshot.SendDate) }</p>
+		<nav class="mt-6 flex flex-wrap gap-1 border-b border-slate-200" aria-label="CSAT detail">
+			for _, t := range CSATTabs {
+				if t.Slug == tab {
+					<a aria-current="page" href={ templ.SafeURL(CSATPath(d.Snapshot.ID, d.Key, t.Slug)) } class="-mb-px border-b-2 border-indigo-600 px-3 py-2 text-sm font-medium text-indigo-700">{ t.Label }</a>
+				} else {
+					<a href={ templ.SafeURL(CSATPath(d.Snapshot.ID, d.Key, t.Slug)) } class="px-3 py-2 text-sm text-slate-600 hover:text-slate-900">{ t.Label }</a>
+				}
+			}
+		</nav>
+		if d.Description != "" {
+			<section class={ card + " mt-6 p-5" }>
+				<h2 class="text-sm font-medium text-slate-600">Description</h2>
+				<p class="mt-1">{ d.Description }</p>
+			</section>
+		}
+		switch tab {
+			case "breakdowns":
+				@csatBreakdowns(d)
+			case "comments":
+				@csatComments(d)
+			default:
+				@csatOverview(d)
+		}
+	}
+}
+
+templ csatOverview(d results.CSATDetail) {
+	<div class="mt-6 grid gap-6 sm:grid-cols-2">
+		<section class={ card + " p-5" }>
+			<h2 class="text-sm font-medium text-slate-600">CSAT score</h2>
+			if d.Score == nil {
+				<p class="mt-1 text-slate-600">Hidden</p>
+			} else {
+				<p class="mt-1 text-3xl font-semibold tabular-nums">{ percent(d.Score.Value) }</p>
+			}
+			if d.NotApplicable != nil {
+				<p class="mt-2 text-sm text-slate-600">{ percent(*d.NotApplicable) } responded Not applicable</p>
+			}
+		</section>
+		<section class={ card + " p-5" }>
+			<h2 class="text-sm font-medium text-slate-600">Scoring method</h2>
+			<p class="mt-1 font-medium">Percent favorable</p>
+			<p class="mt-1 text-sm text-slate-600">
+				The share of applicable ratings that are Satisfied or Very satisfied. Not applicable answers are left out.
+				if d.Score != nil {
+					{ " Based on " + strconv.Itoa(d.Score.SampleSize) + " applicable ratings." }
+				}
+			</p>
+		</section>
+	</div>
+	<section class={ card + " mt-6 p-5" }>
+		<h2 class="font-semibold">Distribution</h2>
+		<p class="text-sm text-slate-600">Bad is Very dissatisfied or Dissatisfied, So-so is Neither satisfied nor dissatisfied, Good is Satisfied or Very satisfied.</p>
+		if d.Distribution == nil {
+			<p class="mt-2 text-slate-600">Hidden: fewer than three applicable ratings.</p>
+		} else {
+			<div class="mt-4">
+				@distributionSVG(newDistributionChart(*d.Distribution))
+			</div>
+		}
+	</section>
+}
+
+templ csatBreakdowns(d results.CSATDetail) {
+	<div class={ card + " mt-6 relative overflow-x-auto" }>
+		<table class="w-full text-left text-sm">
+			<thead class="border-b border-slate-100 bg-slate-50 text-slate-600">
+				<tr>
+					<th scope="col" class="px-4 py-3">Team</th>
+					<th scope="col" class="px-4 py-3">CSAT score</th>
+					<th scope="col" class="px-4 py-3">
+						if d.BreakdownBaseline == nil {
+							Score change
+						} else {
+							{ "Change since " + ShortDate(d.BreakdownBaseline.SendDate) }
+						}
+					</th>
+					<th scope="col" class="px-4 py-3">Applicable ratings</th>
+				</tr>
+			</thead>
+			<tbody class="divide-y divide-slate-200">
+				for _, row := range d.Breakdowns {
+					<tr>
+						<th scope="row" class="px-4 py-3 font-medium" style={ fmt.Sprintf("padding-left: %.1frem", 1+1.25*float64(row.Depth)) }>{ row.Name }</th>
+						if row.Score == nil {
+							<td class="px-4 py-3 text-slate-600">Hidden</td>
+						} else {
+							<td class="px-4 py-3 tabular-nums">{ percent(row.Score.Value) }</td>
+						}
+						<td class="px-4 py-3 tabular-nums">
+							@comparisonBadge(row.Comparison, "CSAT score", "pts", false)
+						</td>
+						if row.Score == nil {
+							<td class="px-4 py-3 text-slate-600">Hidden</td>
+						} else {
+							<td class="px-4 py-3 tabular-nums">{ strconv.Itoa(row.Score.SampleSize) }</td>
+						}
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+	if len(d.Breakdowns) == 0 {
+		<p class="mt-3 text-slate-600">No Team has three Responses covering this CSAT item.</p>
+	}
+	@csvLink(CSATPath(d.Snapshot.ID, d.Key, "breakdowns") + "?format=csv")
+	<p class="mt-3 text-sm text-slate-600">Each Team includes its sub-Teams. Teams with fewer than three Responses covering this CSAT item are not shown.</p>
+}
+
+templ csatComments(d results.CSATDetail) {
+	<section class={ card + " mt-6 p-5" }>
+		<h2 class="font-semibold">Comments</h2>
+		if len(d.Comments) == 0 {
+			<p class="mt-2 text-sm text-slate-600">No visible Comments on this CSAT item in this Snapshot.</p>
+		}
+		for _, comment := range d.Comments {
+			<article class="mt-3 border-t border-slate-200 pt-3">
+				<p class="text-sm font-medium">{ comment.Author }</p>
+				<p class="mt-2 whitespace-pre-wrap break-words text-sm">{ strings.TrimSpace(comment.Text) }</p>
+			</article>
+		}
+	</section>
+}

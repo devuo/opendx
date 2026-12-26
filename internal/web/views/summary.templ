@@ -1,0 +1,210 @@
+package views
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/devuo/opendx/internal/results"
+)
+
+templ SummaryResults(sh Shell, report results.OverviewReport) {
+	@AppShell(sh, "Results summary") {
+		<h1 class={ pageTitle }>Results</h1>
+		if len(report.Snapshots) == 0 {
+			<p class="mt-4 text-slate-600">No published Snapshots yet.</p>
+		} else {
+			@resultsTabs(report.Selection, "summary")
+			@resultsControls(report.Selection, "/results/summary")
+			<div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+				<section class={ card + " p-5" }>
+					<h2 class="text-sm font-medium text-slate-600">Experience Index</h2>
+					if report.ExperienceIndex == nil {
+						<p class="mt-1 text-slate-600">Hidden</p>
+					} else {
+						<p class="mr-2 mt-1 inline-block text-3xl font-semibold tabular-nums">{ indexValue(report.ExperienceIndex) }</p>
+						if report.IndexChange != nil {
+							@indexChange(*report.IndexChange)
+						}
+					}
+				</section>
+				<section class={ card + " p-5" }>
+					<h2 class="text-sm font-medium text-slate-600">Participation</h2>
+					switch  {
+						case !report.ResponseRate.Available:
+							<p class="mt-1 text-slate-600">N/A</p>
+							<p class="mt-1 text-sm text-slate-600">This filter depends on an answer, so Respondents who didn't answer can't be counted.</p>
+						case report.ResponseRate.Hidden:
+							<p class="mt-1 text-slate-600">Hidden</p>
+						default:
+							<p class="mr-2 mt-1 inline-block text-3xl font-semibold tabular-nums">{ participationValue(report.ResponseRate) }</p>
+							if report.ParticipationChange != nil {
+								@changeBadge(moveOf(float64(*report.ParticipationChange), "pts"), false)
+							}
+							<p class="mt-1 text-sm text-slate-600">{ fmt.Sprintf("%d of %d Respondents", report.ResponseRate.Responses, report.ResponseRate.Respondents) }</p>
+					}
+				</section>
+				<section class={ card + " p-5" }>
+					<h2 class="text-sm font-medium text-slate-600">Top voted Drivers</h2>
+					if report.TopVotesHidden {
+						<p class="mt-1 text-slate-600">Hidden</p>
+					} else if len(report.TopVotes) == 0 {
+						<p class="mt-1 text-slate-600">No ranked Votes.</p>
+					} else {
+						<ol class="mt-2 space-y-1">
+							for _, driver := range report.TopVotes {
+								<li class="flex gap-2"><span class="tabular-nums text-slate-600">{ strconv.Itoa(driver.Rank) }.</span>{ driver.Name }</li>
+							}
+						</ol>
+					}
+					if report.Filter != "" {
+						<p class="mt-2 text-sm text-slate-600">Vote ranks cover the whole Snapshot, because Votes carry named Comments.</p>
+					}
+				</section>
+			</div>
+			<h2 class="mt-8 text-xl font-semibold">Outcomes</h2>
+			if len(report.Outcomes) == 0 {
+				<p class="mt-2 text-slate-600">This Snapshot has no Outcomes.</p>
+			}
+			<div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+				for _, outcome := range report.Outcomes {
+					@outcomeCard(outcome)
+				}
+			</div>
+			<p class="mt-3 text-sm text-slate-600">Outcome scores are the share of answers in the top 2 of 5. Weekly time loss is the mean share of the week lost, with "50% or more" counted as 50%. Scores, rates and Vote ranks require three Responses. Vote ranks always cover the whole Snapshot.</p>
+		}
+	}
+}
+
+templ outcomeCard(outcome results.Outcome) {
+	<section class={ card + " p-5" }>
+		<h2 class="text-sm font-medium text-slate-600">{ outcome.Name }</h2>
+		if outcome.Score == nil {
+			<p class="mt-1 text-slate-600">Hidden</p>
+		} else {
+			<p class="mt-1 text-3xl font-semibold tabular-nums">{ percent(outcome.Score.Value) }</p>
+			<p class="mt-1 text-sm text-slate-600">
+				if outcome.TimeLoss {
+					Mean share of the week lost, from { strconv.Itoa(outcome.Score.SampleSize) } Responses
+				} else {
+					Favorable, from { strconv.Itoa(outcome.Score.SampleSize) } Responses
+				}
+			</p>
+		}
+		<div class="mt-1 flex items-center gap-1 text-sm tabular-nums">
+			<span>Change:</span>
+			@comparisonBadge(outcome.Comparison, outcome.Name, "pts", outcome.TimeLoss)
+		</div>
+		if len(outcome.Trend) > 0 {
+			@TrendLine(outcome.Name, outcome.Trend, trendMax(outcome), outcome.TimeLoss)
+			if dates := hiddenTrendDates(outcome.Trend); dates != "" {
+				<p class="mt-1 text-xs text-slate-600">{ "Hidden: " + dates }</p>
+			}
+		}
+	</section>
+}
+
+func trendMax(outcome results.Outcome) float64 {
+	if outcome.TimeLoss {
+		return 50
+	}
+	return 100
+}
+
+const (
+	trendWidth   = 160
+	trendHeight  = 40
+	trendPadding = 4
+)
+
+type trendMark struct {
+	X, Y  float64
+	Title string
+	Change *movement
+}
+
+// trendMarks places each visible point. Hidden points keep their slot on the
+// x axis but are not drawn.
+func trendMarks(name string, points []results.TrendPoint, ceiling float64, lowerIsBetter bool) ([]trendMark, string) {
+	line := make([]*marker,len(points))
+	var marks []trendMark
+	for i, point := range points {
+		if point.Value == nil {
+			continue
+		}
+		x := float64(trendWidth) / 2
+		if len(points) > 1 {
+			x = trendPadding + float64(i)*(trendWidth-2*trendPadding)/float64(len(points)-1)
+		}
+		y := trendPadding + (1-min(*point.Value, ceiling)/ceiling)*(trendHeight-2*trendPadding)
+		mark := trendMark{X: x, Y: y, Title: ShortDate(point.Snapshot.SendDate) + ": " + percent(*point.Value)}
+		if i > 0 && points[i-1].Value != nil {
+			prior := points[i-1]
+			change := describeChange(*point.Value-*prior.Value, name, "pts", lowerIsBetter)
+			change.Label = strings.Replace(change.Label, "the comparison Snapshot", ShortDate(prior.Snapshot.SendDate), 1)
+			mark.Change = &change
+		}
+		line[i] = &marker{X:x,Y:y}
+		marks = append(marks, mark)
+	}
+	return marks, polyline(line)
+}
+
+func hiddenTrendDates(points []results.TrendPoint) string {
+	var dates []string
+	for _, p := range points {
+		if p.Value == nil {
+			dates = append(dates, ShortDate(p.Snapshot.SendDate))
+		}
+	}
+	return strings.Join(dates, ", ")
+}
+
+func trendLabel(name string, points []results.TrendPoint) string {
+	values := make([]string, len(points))
+	for i, point := range points {
+		values[i] = "Hidden"
+		if point.Value != nil {
+			values[i] = percent(*point.Value)
+		}
+	}
+	return name + " trend: " + strings.Join(values, ", ")
+}
+
+func svgNumber(value float64) string {
+	return strconv.FormatFloat(value, 'f', 1, 64)
+}
+
+func trendMarkLabel(mark trendMark) string {
+	if mark.Change == nil {
+		return mark.Title
+	}
+	return mark.Title + ". " + mark.Change.Label
+}
+
+// TrendLine draws a small line chart of the points, oldest first, on a 0 to max scale.
+templ TrendLine(name string, points []results.TrendPoint, ceiling float64, lowerIsBetter bool) {
+	{{ marks, line := trendMarks(name, points, ceiling, lowerIsBetter) }}
+	<svg class="mt-3 h-10 w-40 max-w-full overflow-visible text-indigo-600" viewBox={ fmt.Sprintf("0 0 %d %d", trendWidth, trendHeight) } role="group" aria-label={ trendLabel(name, points) }>
+		if dates := hiddenTrendDates(points); dates != "" {
+			<desc>{ "Hidden: " + dates }</desc>
+		}
+		<line x1="0" x2={ strconv.Itoa(trendWidth) } y1={ strconv.Itoa(trendHeight - trendPadding) } y2={ strconv.Itoa(trendHeight - trendPadding) } stroke="#e2e8f0" stroke-width="1"></line>
+		if len(marks) > 1 {
+			<path d={ line } fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+		}
+		for _, mark := range marks {
+			<g class="group">
+				<circle cx={ svgNumber(mark.X) } cy={ svgNumber(mark.Y) } r="3" fill="currentColor" class="focus-visible:stroke-indigo-950 focus-visible:stroke-2" tabindex="0" role="img" aria-label={ trendMarkLabel(mark) }></circle>
+				<foreignObject x={ svgNumber(min(max(mark.X - 75, 0), trendWidth - 150)) } y={ svgNumber(mark.Y - 54) } width="150" height="51" class="pointer-events-none invisible overflow-visible group-hover:visible group-focus-within:visible" aria-hidden="true">
+					<div class="inline-flex flex-col items-start gap-0.5 whitespace-nowrap rounded-md bg-white px-2 py-1 text-[11px] leading-tight text-slate-700 shadow ring-1 ring-slate-200">
+						{ mark.Title }
+						if mark.Change != nil {
+							@changeBadge(*mark.Change, true)
+						}
+					</div>
+				</foreignObject>
+			</g>
+		}
+	</svg>
+}

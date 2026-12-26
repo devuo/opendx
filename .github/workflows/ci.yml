@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Generate code (ent, templ)
+        run: go generate ./...
+
+      - name: Build CSS
+        run: make css
+
+      - name: Tidy modules
+        run: go mod tidy
+
+      - name: Fail if generated code, CSS or go.mod/go.sum are out of date
+        run: |
+          git add -N .
+          git diff --exit-code || (echo "::error::Run 'go generate ./...', 'make css' and 'go mod tidy', then commit the result." && exit 1)
+
+      - name: Fail if the ent schema has changes with no migration
+        run: go run ./internal/db/gen -check
+
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test ./...
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install Playwright
+        working-directory: e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Validate isolated profile paths and offline identity switching
+        run: |
+          node e2e/qa/profiles.test.cjs --smoke
+          bash -n "e2e/opendx QA.command"
+          go test -tags slackqa ./internal/app -run '^(TestQAPickerBoundary|TestHybridSandboxLocal|TestProfileJourneyLocal)$' -count=1 -timeout=5m -args -hybrid-browser
+
+      - name: Build the simulator
+        run: go build -o /dev/null ./cmd/opendx-sim
+
+      - name: Rehearse the release journey
+        working-directory: e2e
+        run: npx playwright test
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate alert rules and scenarios
+        run: make alerts
+      - name: Build image
+        run: docker build -t opendx:ci .
+
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check scheduling, delivery, publication and privacy properties
+        run: make tla
+      - name: Confirm that each model detects its deliberate regression
+        run: make tla-controls
+      - name: Compare close and Driver decisions with Go
+        run: make tla-compare

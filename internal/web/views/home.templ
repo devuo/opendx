@@ -1,0 +1,467 @@
+package views
+
+import (
+	"fmt"
+	"strconv"
+	"time"
+)
+
+templ Home(p HomePage) {
+	if p.Viewer == nil {
+		@homeSignedOut(p)
+	} else {
+		@AppShell(p.Shell, "Overview") {
+			@overview(p)
+		}
+	}
+}
+
+templ homeSignedOut(p HomePage) {
+	@brandLayout("Home") {
+		<h1 class="text-3xl font-semibold tracking-tight">Developer experience, measured together.</h1>
+		<p class="mt-3 text-slate-600">You're not signed in.</p>
+		<div class="mt-6 flex flex-wrap gap-3">
+			<a href="/login" class={ primaryButton }>Sign in</a>
+			if p.DevLogin {
+				<a href="/dev/login" class={ secondaryButton }>Dev login</a>
+			}
+		</div>
+		if p.Outbox {
+			<p class="mt-8 text-sm"><a class={ linkClass } href="/dev/slack-outbox">Slack outbox</a></p>
+		}
+	}
+}
+
+templ overviewHeader(p HomePage) {
+	<div class="flex flex-wrap items-end justify-between gap-3">
+		<div class="min-w-0">
+			<h1 class="text-xl font-semibold tracking-tight text-slate-900">Overview</h1>
+			if p.Admin != nil && !p.Admin.SnapshotUnavailable {
+				<p class="mt-0.5 text-sm text-slate-500">{ timelineLine(p.Admin) }</p>
+			}
+		</div>
+		if p.Admin != nil && p.OpenSurvey {
+			<a href="/survey" class={ primaryButton }>
+				@icon("pencil", "size-4")
+				Take the survey
+			</a>
+		}
+	</div>
+}
+
+templ attentionList(items []Attention, unavailable bool) {
+	<section class={ card } aria-labelledby="attention-heading">
+		<div class={ cardHead }>
+			<h2 id="attention-heading" class={ cardTitle }>Needs attention</h2>
+			if n := len(items); n > 0 {
+				<span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600">{ strconv.Itoa(n) }</span>
+			}
+		</div>
+		if unavailable {
+			@cardError("Some items needing attention could not be loaded.")
+		}
+		if len(items) == 0 && !unavailable {
+			<p class="flex items-center gap-2 px-5 py-4 text-sm text-slate-600">
+				@toneDot(ToneDone)
+				Nothing needs you right now.
+			</p>
+		} else if len(items) > 0 {
+			<ul class="divide-y divide-slate-100">
+				for _, it := range items {
+					<li class="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:gap-4">
+						<div class="flex min-w-0 flex-1 gap-3">
+							@toneDot(it.Tone)
+							<div class="min-w-0">
+								<p class="text-sm font-medium text-slate-900">{ it.Title }</p>
+								<p class="mt-0.5 text-sm text-slate-500">{ it.Detail }</p>
+							</div>
+						</div>
+						<a href={ templ.SafeURL(it.Href) } class={ "ml-8 shrink-0 self-start sm:ml-0 sm:self-center " + smallButton }>{ it.Action }</a>
+					</li>
+				}
+			</ul>
+		}
+	</section>
+}
+
+templ activityList(items []HomeActivity, today time.Time, unavailable bool) {
+	<section class={ card } aria-labelledby="activity-heading">
+		<div class={ cardHead }>
+			<h2 id="activity-heading" class={ cardTitle }>Recent activity</h2>
+			<a href="/admin/audit" class={ moreLink }>Audit log <span aria-hidden="true">→</span></a>
+		</div>
+		if unavailable {
+			@cardError("Recent activity could not be loaded.")
+		}
+		if len(items) == 0 && !unavailable {
+			<p class="px-5 py-4 text-sm text-slate-600">Nothing has happened yet.</p>
+		} else if len(items) > 0 {
+			<ol class="divide-y divide-slate-100">
+				for _, it := range items {
+					<li class="flex gap-3 px-5 py-3 text-sm">
+						<time class="w-14 shrink-0 pt-px text-xs tabular-nums text-slate-400" datetime={ it.At.UTC().Format(time.RFC3339) } title={ ShortDate(it.At) }>{ activityWhen(today, it.At) }</time>
+						<span class="min-w-0">
+							<span class="block font-medium text-slate-800">
+								if it.Href != "" {
+									<a href={ templ.SafeURL(it.Href) } class="hover:underline">{ it.What }</a>
+								} else {
+									{ it.What }
+								}
+							</span>
+							if it.Target != "" || it.Who != "" {
+								<span class="block truncate text-xs text-slate-500">
+									{ it.Target }
+									if it.Who != "" {
+										if it.Target != "" {
+											{ " · " }
+										}
+										{ it.Who }
+										if it.Source == "mcp" {
+											{ " via MCP" }
+										}
+									}
+								</span>
+							}
+						</span>
+					</li>
+				}
+			</ol>
+		}
+	</section>
+}
+
+// ---------------------------------------------------------------- timeline
+templ overview(p HomePage) {
+	@overviewHeader(p)
+	if p.Admin == nil {
+		@memberHome(p)
+	} else {
+		@timelineCard(p)
+		@deliveryStatus(p.Admin)
+		<div class="mt-8 grid gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:items-start">
+			@attentionList(p.Admin.Attention, p.Admin.AttentionUnavailable)
+			@activityList(p.Admin.Activity, p.Today, p.Admin.ActivityUnavailable)
+		</div>
+		<div class="mt-6">
+			@teamBars(p.Admin)
+		</div>
+	}
+	@devFooter(p)
+}
+
+// timelineCard puts every Snapshot on one time axis: past results, the open
+// Snapshot, today and the next one.
+templ timelineCard(p HomePage) {
+	{{ c := buildTimeline(p) }}
+	<section class={ card + " mt-5" } aria-labelledby="timeline-heading">
+		<div class={ cardHead }>
+			<h2 id="timeline-heading" class={ cardTitle }>Snapshots</h2>
+			<a href="/results/summary" class={ moreLink + " shrink-0" }>All results <span aria-hidden="true">→</span></a>
+		</div>
+		if p.Admin.SnapshotUnavailable || p.Admin.DraftUnavailable || p.ResultsUnavailable {
+			@cardError("Some Snapshot data could not be loaded.")
+		}
+		if p.Admin.Snapshot == nil && p.Admin.Draft == nil && p.Results == nil && !p.Admin.SnapshotUnavailable && !p.Admin.DraftUnavailable && !p.ResultsUnavailable {
+			<p class="px-5 py-6 text-sm text-slate-600">No Snapshots yet. <a href="/settings/snapshot#schedule" class={ linkClass }>Schedule the first one</a>.</p>
+		} else if p.Admin.Draft != nil && p.Admin.Draft.RescheduleRequired && p.Results == nil && c.Open == nil {
+			<p class="px-5 py-5 text-sm text-amber-800">Paused · No invitations will be sent until you save a new schedule.</p>
+		} else if c.Open != nil || c.Next != nil || p.Results != nil {
+			<div class="px-5 pb-4 pt-6 sm:px-8">
+				<p class="sr-only">{ c.Summary }</p>
+				if c.Open != nil {
+					<p class="mb-5 text-sm text-slate-600">{ closeAvailability(p.Admin.Snapshot) }</p>
+				}
+				<div class="relative h-36" aria-hidden="true">
+					<span class="absolute inset-y-0 border-l border-dashed border-slate-300" style={ leftStyle(c.Today) }></span>
+					<span class={ "absolute -top-4 text-[11px] font-medium text-slate-500", edgeAlign(c.Today) } style={ leftStyle(c.Today) }>Today</span>
+					<span class="absolute inset-x-0 bottom-6 border-t border-slate-200"></span>
+					@timelineSVG(c)
+					if c.Gap != nil {
+						<span class="absolute bottom-6 border-t-2 border-dashed border-amber-400" style={ fmt.Sprintf("left: %.2f%%; width: %.2f%%", c.Gap.From, c.Gap.To-c.Gap.From) }></span>
+						<span class="absolute bottom-7 -translate-x-full whitespace-nowrap text-[11px] font-medium text-amber-700" style={ fmt.Sprintf("left: %.2f%%", c.Gap.To) }>Nothing scheduled</span>
+					}
+					for _, mv := range c.Moves {
+						<span class={ "absolute -translate-x-1/2 -translate-y-full pb-2", c.labelClass() } style={ fmt.Sprintf("left: %.2f%%; top: calc((100%% - 1.5rem) * %.4f)", mv.X, mv.Y/100) }>
+							@changeBadge(mv.Move, true)
+						</span>
+					}
+					for _, pt := range c.Points {
+						if !pt.Hidden {
+							<span class="absolute -translate-x-1/2 -translate-y-1/2" style={ fmt.Sprintf("left: %.2f%%; top: calc((100%% - 1.5rem) * %.4f)", pt.X, pt.Y/100) }>
+								<span class={ "block size-2.5 rounded-full border-2 border-white ring-1", templ.KV("bg-indigo-600 ring-indigo-600", pt.Latest), templ.KV("bg-indigo-500 ring-indigo-500", !pt.Latest) }></span>
+								<span class={ "absolute bottom-3 left-1/2 -translate-x-1/2 text-xs font-semibold tabular-nums", c.labelClass(), templ.KV("text-slate-900", pt.Latest), templ.KV("text-slate-500", !pt.Latest) }>{ pt.Value }</span>
+							</span>
+							<span class={ "absolute bottom-0 whitespace-nowrap text-[11px] tabular-nums text-slate-500", edgeAlign(pt.X), c.labelClass() } style={ leftStyle(pt.X) } title={ "Closed on " + pt.ClosedDate }>{ pt.Date }</span>
+						}
+					}
+					if o := c.Open; o != nil {
+						<span class={ "absolute top-1 whitespace-nowrap pl-1.5 text-[11px] font-medium text-emerald-800", c.labelClass() } style={ leftStyle(o.From) }>{ o.Label }</span>
+						<span class={ "absolute bottom-0 whitespace-nowrap text-[11px] tabular-nums text-emerald-800", edgeAlign(o.From), c.labelClass() } style={ leftStyle(o.From) }>{ o.Date }</span>
+					}
+					if n := c.Next; n != nil {
+						<span class={ "absolute bottom-7 whitespace-nowrap text-[11px] font-medium text-indigo-700", edgeAlign(n.X), c.labelClass() } style={ leftStyle(n.X) }>Next</span>
+						<span class={ "absolute bottom-0 whitespace-nowrap text-[11px] tabular-nums text-indigo-700", edgeAlign(n.X), c.labelClass() } style={ leftStyle(n.X) }>{ n.Date }</span>
+					}
+				</div>
+				@timelineLabels(c)
+			</div>
+			<dl class="grid grid-cols-2 gap-px border-t border-slate-100 bg-slate-100 sm:grid-cols-3">
+				if p.Admin.Snapshot != nil || p.Results != nil {
+					@timelineFact("Experience Index", indexValueFor(p.Results), glanceNote(p.Results, p.ResultsUnavailable), c.IndexMove, "")
+					@timelineFact("Participation", c.Participation, c.ParticipationNote, c.RateMove, "")
+					@timelineFact("Next Snapshot", c.NextValue, c.NextNote, nil, "col-span-2 sm:col-span-1")
+				} else if c.Next != nil {
+					@timelineFact("First Snapshot", c.NextValue, c.NextNote, nil, "col-span-full")
+				}
+			</dl>
+			if c.Open != nil && p.Results != nil {
+				<dl class="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-slate-100 px-5 py-3 text-xs">
+					<dt class="text-slate-600">Previous Snapshot Participation</dt>
+					<dd class="font-semibold tabular-nums">{ participationValue(p.Results.ResponseRate) }</dd>
+					if p.Results.RateDelta != nil {
+						<dd>@changeBadge(moveOf(float64(*p.Results.RateDelta), "pts"), true)</dd>
+					}
+				</dl>
+			}
+		}
+	</section>
+}
+
+templ timelineSVG(c timeline) {
+	<svg class="absolute inset-x-0 top-0 h-[calc(100%-1.5rem)] w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+		if o := c.Open; o != nil {
+			<rect x={ fmt.Sprintf("%.2f", o.From) } width={ fmt.Sprintf("%.2f", o.To-o.From) } height="100" rx="1" class="fill-emerald-500/10"></rect>
+		}
+		if c.Line != "" {
+			<path d={ c.Line } fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" class="text-indigo-500"></path>
+		}
+		if o := c.Open; o != nil {
+			@timelineMarker(o.From, "text-emerald-500", "10")
+		}
+		if n := c.Next; n != nil {
+			@timelineMarker(n.X, "text-indigo-500", "10")
+			@timelineMarker(n.X, "text-white", "6")
+		}
+	</svg>
+}
+
+templ timelineMarker(pos float64, class, width string) {
+	{{ x := fmt.Sprintf("%.2f", pos) }}
+	<line x1={ x } x2={ x } y1="100" y2="100" stroke="currentColor" stroke-width={ width } stroke-linecap="round" vector-effect="non-scaling-stroke" class={ class }></line>
+}
+
+templ timelineLabels(c timeline) {
+	if c.StackLabels || c.StackMobile {
+		<ul class={ "mt-2 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-600", templ.KV("md:hidden", !c.StackLabels) } aria-hidden="true">
+			for _, pt := range c.Points {
+				<li class="whitespace-nowrap" title={ "Closed on " + pt.ClosedDate }>
+					{ pt.Date } · <strong>{ pt.Value }</strong>
+					if pt.Move != nil {
+						@changeBadge(*pt.Move, true)
+					}
+				</li>
+			}
+			if o := c.Open; o != nil {
+				<li class="whitespace-nowrap text-emerald-800">{ o.Date } · { o.Label }</li>
+			}
+			if n := c.Next; n != nil {
+				<li class="whitespace-nowrap text-indigo-700">{ n.Date } · Next</li>
+			}
+		</ul>
+	}
+}
+
+templ timelineFact(label, value, note string, move *movement, class string) {
+	<div class={ "bg-white px-4 py-3 sm:px-5", class }>
+		<dt class="text-xs text-slate-500">{ label }</dt>
+		<dd class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+			<span class="text-lg font-semibold tabular-nums tracking-tight">{ value }</span>
+			if move != nil {
+				@changeBadge(*move, false)
+			}
+		</dd>
+		<dd class="mt-0.5 text-xs text-slate-500">{ note }</dd>
+	</div>
+}
+
+templ teamBars(a *HomeAdmin) {
+	<section class={ card } aria-labelledby="teambars-heading">
+		<div class={ cardHead }>
+			<h2 id="teambars-heading" class={ cardTitle }>
+				Teams
+				if s := a.Snapshot; s != nil {
+					<span class="font-normal text-slate-500">· Snapshot of { dayMonth(s.Timing.SendDate) }</span>
+				}
+				if since := teamsSince(a); since != "" {
+					<span class="mt-0.5 block text-xs font-normal text-slate-500">Badges show the change since { since }</span>
+				}
+			</h2>
+			<a href="/admin/teams" class={ moreLink }>Manage <span aria-hidden="true">→</span></a>
+		</div>
+		if a.TeamsUnavailable {
+			@cardError("Teams could not be loaded.")
+		} else {
+			if a.TeamResultsUnavailable {
+				@cardError("Team results could not be loaded.")
+			}
+			@teamTreeHead(true, true)
+			<ul class="divide-y divide-slate-100">
+				for _, t := range a.Teams {
+					@teamTreeRow(t, 0, a.Snapshot != nil && !a.TeamParticipationUnavailable, true)
+				}
+				if n := len(a.Unassigned); n > 0 {
+					<li class="bg-amber-50/40 px-5 py-3 text-sm">
+						<a href={ templ.SafeURL(PeopleWithoutTeamURL) } class="font-medium text-amber-800 hover:underline">{ peopleCount(n) } without a Team</a>
+						<span class="text-slate-500">· { JoinNames(a.Unassigned) }. Not asked until assigned.</span>
+					</li>
+				}
+			</ul>
+		}
+	</section>
+}
+
+
+templ statePill(label, tone string) {
+	switch tone {
+		case "green":
+			<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-600/15"><span class="size-1.5 rounded-full bg-emerald-500"></span>{ label }</span>
+		case "amber":
+			<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-600/20"><span class="size-1.5 rounded-full bg-amber-500"></span>{ label }</span>
+		case "indigo":
+			<span class="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-indigo-600/15"><span class="size-1.5 rounded-full bg-indigo-500"></span>{ label }</span>
+		default:
+			<span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-slate-500/15"><span class="size-1.5 rounded-full bg-slate-400"></span>{ label }</span>
+	}
+}
+
+templ toneDot(t Tone) {
+	switch t {
+		case ToneUrgent:
+			<span class="mt-1 grid size-5 shrink-0 place-items-center rounded-full bg-rose-100 text-rose-600" role="img" aria-label="Urgent">
+				<svg class="size-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 3a1.25 1.25 0 0 1 1.25 1.25v6.5a1.25 1.25 0 1 1-2.5 0v-6.5A1.25 1.25 0 0 1 10 3Zm0 11a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Z"></path></svg>
+			</span>
+		case ToneWarn:
+			<span class="mt-1 grid size-5 shrink-0 place-items-center rounded-full bg-amber-100" role="img" aria-label="To do"><span class="size-2 rounded-full bg-amber-500"></span></span>
+		case ToneInfo:
+			<span class="mt-1 grid size-5 shrink-0 place-items-center rounded-full bg-sky-100" role="img" aria-label="Worth a look"><span class="size-2 rounded-full bg-sky-500"></span></span>
+		default:
+			<span class="mt-1 grid size-5 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-600" role="img" aria-label="Done">
+				<svg class="size-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-7.5 7.5a1 1 0 0 1-1.4 0l-3.5-3.5a1 1 0 1 1 1.4-1.4l2.8 2.79 6.8-6.79a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"></path></svg>
+			</span>
+	}
+}
+
+templ resultsCard(r *HomeResults, unavailable bool) {
+	<section class={ card } aria-labelledby="results-heading">
+		<div class={ cardHead }>
+			<h2 id="results-heading" class={ cardTitle }>
+				Latest results
+				if r != nil {
+					<time datetime={ r.SendDate.UTC().Format(time.DateOnly) } class="block whitespace-nowrap font-normal text-slate-500 sm:ml-1 sm:inline">{ ShortDate(r.SendDate) }</time>
+				}
+			</h2>
+			<a href="/results/summary" class={ moreLink + " shrink-0" }>All results <span aria-hidden="true">→</span></a>
+		</div>
+		if unavailable {
+			@cardError("Latest results could not be loaded.")
+		} else if r == nil {
+			<p class="px-5 py-6 text-sm text-slate-600">No published Snapshots yet. Results appear here once a Snapshot closes.</p>
+		} else {
+			<div class="grid gap-6 p-5 sm:grid-cols-[1.4fr_1fr]">
+				<div>
+					<p class="text-sm text-slate-600">Experience Index</p>
+					<div class="mt-1 flex items-baseline gap-3">
+						<span class="text-4xl font-semibold tabular-nums tracking-tight">{ indexValue(r.ExperienceIndex) }</span>
+						if r.Delta != nil {
+							@indexChange(*r.Delta)
+						}
+					</div>
+					if r.Delta != nil {
+						<p class="mt-0.5 text-xs text-slate-500">vs. the previous Snapshot</p>
+					}
+					@trendChart(r.Trend, 300)
+				</div>
+				<div class="space-y-5 sm:border-l sm:border-slate-100 sm:pl-6">
+					<div>
+						<p class="text-sm text-slate-600">Participation</p>
+						<p class="mt-1 text-2xl font-semibold tabular-nums">{ participationValue(r.ResponseRate) }</p>
+						if participationValue(r.ResponseRate) != "—" {
+							<p class="text-xs text-slate-500">{ fmt.Sprintf("%d of %d Respondents", r.ResponseRate.Responses, r.ResponseRate.Respondents) }</p>
+						}
+					</div>
+					<div>
+						<p class="text-sm text-slate-600">Most voted to improve</p>
+						if r.TopVotesHidden {
+							<p class="mt-1 text-sm text-slate-500">Hidden: too few Responses.</p>
+						} else if len(r.TopVotes) == 0 {
+							<p class="mt-1 text-sm text-slate-500">No Votes.</p>
+						} else {
+							<ol class="mt-2 space-y-1.5">
+								for _, d := range r.TopVotes {
+									<li class="flex items-center gap-2 text-sm">
+										<span class="grid size-5 shrink-0 place-items-center rounded-full bg-slate-100 text-[11px] font-semibold tabular-nums text-slate-600">{ strconv.Itoa(d.Rank) }</span>
+										<span class="truncate">{ d.Name }</span>
+									</li>
+								}
+							</ol>
+						}
+					</div>
+				</div>
+			</div>
+		}
+	</section>
+}
+
+templ trendChart(points []HomeTrendPoint, w float64) {
+	if len(points) > 1 {
+		{{ line, area, dots := sparkline(points, w, 56) }}
+		<figure class="mt-4">
+			<svg viewBox={ fmt.Sprintf("-6 -6 %.0f 68", w+12) } class="h-auto w-full overflow-visible" role="img" aria-label={ homeTrendLabel(points) }>
+				<path d={ area } class="fill-indigo-500/10"></path>
+				<path d={ line } fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" class="text-indigo-500"></path>
+				for i, d := range dots {
+					if i == len(dots)-1 && points[len(points)-1].Value != nil {
+						<circle cx={ fmt.Sprintf("%.1f", d[0]) } cy={ fmt.Sprintf("%.1f", d[1]) } r="4" class="fill-indigo-600 stroke-white" stroke-width="2"></circle>
+					} else {
+						<circle cx={ fmt.Sprintf("%.1f", d[0]) } cy={ fmt.Sprintf("%.1f", d[1]) } r="2.5" class="fill-white stroke-indigo-500" stroke-width="1.5"></circle>
+					}
+				}
+			</svg>
+			<figcaption class="mt-1 flex flex-wrap justify-between gap-1 text-[11px] tabular-nums text-slate-600" aria-hidden="true">
+				for _, pt := range points {
+					<span class="text-center"><span class="block font-medium text-slate-600">{ trendIndex(pt.Value) }</span>{ ShortDate(pt.SendDate) }</span>
+				}
+			</figcaption>
+		</figure>
+	}
+}
+
+templ memberHome(p HomePage) {
+	<div class="mt-6 grid gap-5 lg:grid-cols-3">
+		<div class="lg:col-span-2">
+			if p.OpenSurvey {
+				<section class={ card + " mb-5 p-5" }>
+					@statePill("Open", "green")
+					<h2 class="mt-3 text-lg font-semibold">Your survey is waiting</h2>
+					<p class="mt-1 text-sm text-slate-600">It takes about ten minutes. Your ratings are only ever shown in aggregate.</p>
+					<a href="/survey" class={ "mt-4 " + primaryButton }>Take the survey</a>
+				</section>
+			}
+			@resultsCard(p.Results, p.ResultsUnavailable)
+		</div>
+		<nav aria-label="Shortcuts" class={ card + " self-start p-2" }>
+			for _, item := range primaryNav(p.Shell)[1:] {
+				<a href={ templ.SafeURL(item.Href) } class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-slate-50">
+					@icon(item.Icon, "size-4 text-slate-400")
+					{ item.Label }
+				</a>
+			}
+		</nav>
+	</div>
+}
+
+templ devFooter(p HomePage) {
+	if p.Outbox {
+		<p class="mt-10 text-center text-xs text-slate-400">Local development · <a class="underline hover:text-slate-600" href="/dev/slack-outbox">Slack outbox</a></p>
+	}
+}

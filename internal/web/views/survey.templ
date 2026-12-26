@@ -1,0 +1,339 @@
+package views
+
+import (
+	"encoding/json"
+	"slices"
+	"strconv"
+
+	"github.com/devuo/opendx/internal/ent/schema"
+	"github.com/devuo/opendx/internal/survey"
+)
+
+func SurveyURL(id int) string {
+	return "/survey/" + strconv.Itoa(id)
+}
+
+// CSATAnswers are the CSAT ratings and Comments shown on the CSAT step.
+type CSATAnswers struct {
+	Ratings  map[string][]string
+	Comments map[string]schema.CSATComment
+	Confirmed map[string]bool
+}
+
+const PreviewSnapshotURL = "/settings/snapshot/preview"
+
+func surveyAction(base, step string) templ.SafeURL {
+	if base == PreviewSnapshotURL {
+		return templ.SafeURL(base + "?step=" + step)
+	}
+	return templ.SafeURL(base + "/" + step)
+}
+
+templ TakeSurvey(sh Shell, base string, progress survey.SurveyProgress, step, message string, ratings, attributes map[string][]string, votes map[string]schema.DriverVote, allocations map[string]survey.AllocationInput, outcomes, workflows map[string][]string, csat CSATAnswers) {
+	{{ preview := base == PreviewSnapshotURL }}
+	{{ title := "Snapshot survey" }}
+	if preview {
+		{{ title = "Preview Snapshot" }}
+	}
+	@surveyFrame(sh, preview, title) {
+		if progress.Done {
+			<div class="rounded-2xl border border-slate-200 bg-white px-5 py-10 text-center shadow-sm">
+				<svg class="mx-auto size-12 rounded-full bg-emerald-50 p-3 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="m5 12 4 4L19 6"></path>
+				</svg>
+				<h1 class="mt-4 text-sm font-medium text-slate-600">{ title }</h1>
+				if preview {
+					<h2 class="mt-1 text-2xl font-semibold tracking-tight">Preview complete</h2>
+					<p class="mt-2 text-slate-600">Preview answers are discarded.</p>
+					<a href="/settings/snapshot" class={ "mt-6", surveyPrimary }>Back to Snapshot settings</a>
+				} else {
+					<h2 class="mt-1 text-2xl font-semibold tracking-tight">You're done</h2>
+					<p class="mt-2 text-slate-600">Your Response was recorded.</p>
+					<a href="/" class={ "mt-6", surveyPrimary }>Go to opendx</a>
+				}
+			</div>
+		} else {
+			{{ steps := progress.Steps() }}
+			{{ index := slices.Index(steps, step) }}
+			{{ last := index == len(steps)-1 }}
+			{{ action := step }}
+			if last {
+				{{ action = "finish" }}
+			}
+			<div class="flex flex-wrap items-baseline justify-between gap-2 text-sm font-semibold">
+				<h1 class="text-slate-600">{ title }</h1>
+				if !preview && step == "ratings" && len(progress.Attributes) > 0 {
+					<p class="text-indigo-700" aria-current="step">Step 1</p>
+					<p class="w-full font-normal text-slate-600">Your answers determine which steps follow.</p>
+				} else {
+					<p class="text-indigo-700" aria-current="step">{ "Step " + strconv.Itoa(index+1) + " of " + strconv.Itoa(len(steps)) }</p>
+					<div class="flex w-full gap-1.5" aria-hidden="true">
+						for i := range steps {
+							<span class={ "h-1.5 flex-1 rounded-full", templ.KV("bg-indigo-600", i <= index), templ.KV("bg-slate-200", i > index) }></span>
+						}
+					</div>
+				}
+			</div>
+			if preview {
+				<p class="mt-4 rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900">Preview answers are discarded. This preview includes CSAT items open to everyone.</p>
+			}
+			if message != "" {
+				<p class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">{ message }</p>
+			}
+			<form method="post" action={ surveyAction(base, action) } class="[overflow-wrap:anywhere]">
+				switch step {
+					case "ratings":
+						<h2 class={ surveyHeading }>Rate the Drivers</h2>
+						<p class="mt-2 text-sm text-slate-600">Your ratings are anonymous in results. Only group results are shown.</p>
+						@surveyRatings("driver", progress.Drivers, ratings)
+						@surveyRatings("attribute", progress.Attributes, attributes)
+					case "votes":
+						@surveyVotes(progress, votes)
+					case "csat":
+						@surveyCSAT(progress, csat)
+					case "allocations":
+						@surveyAllocations(progress, allocations)
+					case "workflows":
+						<h2 class={ surveyHeading }>Last few questions</h2>
+						<p class="mt-2 text-sm text-slate-600">A few questions about how your work goes. These answers are anonymous in results, like your ratings.</p>
+						@surveyRatings("workflow", progress.Workflows, workflows)
+					case "outcomes":
+						<h2 class={ surveyHeading }>Outcomes</h2>
+						<p class="mt-2 text-sm text-slate-600">These answers are anonymous in results, like your ratings.</p>
+						@surveyRatings("outcome", progress.Outcomes, outcomes)
+				}
+				if !preview {
+					<p class="mt-5 text-sm text-slate-600" id="survey-save-note">
+						if !last {
+							Continue saves this step. You can reopen your Slack link to resume.
+						}
+						if index > 0 {
+							Back discards unsaved changes on this step.
+						}
+					</p>
+				}
+				<div class="mt-6 flex items-center justify-end gap-3">
+					if index > 0 {
+						<a href={ templ.SafeURL(base + "?step=" + steps[index-1]) } if !preview { aria-describedby="survey-save-note" } class="mr-auto inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">Back</a>
+					}
+					<button class={ surveyPrimary } type="submit">
+						if last {
+							Finish survey
+						} else {
+							Continue
+						}
+					</button>
+				</div>
+			</form>
+		}
+	}
+}
+
+const (
+	surveyHeading = "mt-6 text-2xl font-semibold tracking-tight"
+	surveyPrimary = "inline-flex min-h-11 items-center justify-center rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+	surveyCard = "mt-5 min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5"
+	surveyChoice = "flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-700 hover:border-indigo-400 has-checked:border-indigo-600 has-checked:bg-indigo-50 has-checked:text-indigo-950 has-checked:ring-1 has-checked:ring-indigo-600 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-indigo-600"
+	surveyControl = "size-4 shrink-0 cursor-pointer accent-indigo-600"
+	surveyField = "mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+)
+
+templ surveyRatings(kind string, questions []schema.SnapshotQuestion, answers map[string][]string) {
+	for _, question := range questions {
+		<div class={ surveyCard }>
+			<fieldset class="min-w-0">
+				<legend class="mb-3 max-w-full font-semibold">{ question.SurveyItem }</legend>
+				@surveyChoices(kind, question, answers[question.Key])
+			</fieldset>
+		</div>
+	}
+}
+
+templ surveyChoices(kind string, question schema.SnapshotQuestion, selected []string) {
+	<div class="grid gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
+		for _, option := range question.Options {
+			<label class={ surveyChoice }>
+				<input class={ surveyControl } type="radio" name={ kind + ":" + question.Key } value={ strconv.FormatFloat(option.Value, 'f', -1, 64) } checked?={ ratingSelected(selected, option.Value) } required/>
+				{ option.Label }
+			</label>
+		}
+	</div>
+}
+
+// surveyFrame is the survey's page: a focused page with only the brand
+// header for Respondents, and the app shell for an Admin's preview.
+templ surveyFrame(sh Shell, preview bool, title string) {
+	if preview {
+		@AppShell(sh, title) {
+			<div class="max-w-2xl">
+				<a href="/settings/snapshot" class={ "inline-flex min-h-11 items-center", linkClass }>← Snapshot settings</a>
+				<div class="mt-4">
+					{ children... }
+				</div>
+			</div>
+		}
+	} else {
+		@brandLayout(title) {
+			{ children... }
+		}
+	}
+}
+
+templ surveyAllocations(progress survey.SurveyProgress, inputs map[string]survey.AllocationInput) {
+	<h2 class={ surveyHeading }>Allocation</h2>
+	<p class="mt-2 text-sm text-slate-600">Split 100% of your time across the categories of each question, or choose Not applicable. These answers are anonymous in results.</p>
+	for _, question := range progress.Allocations {
+		{{ input := inputs[question.Key] }}
+		<div class={ surveyCard }>
+			<fieldset class="min-w-0" x-data={ allocationState(question, input) }>
+				<legend class="mb-3 max-w-full font-semibold">{ question.SurveyItem }</legend>
+				<div class="space-y-2">
+					for i, category := range question.Options {
+						<label class="flex items-center justify-between gap-3 text-sm">
+							<span>{ category.Label }</span>
+							<span class="inline-flex items-center gap-1">
+								<input class="min-h-11 w-20 rounded-lg border border-slate-300 px-2 py-1 text-right text-base tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:bg-slate-100" type="number" name={ allocationField(question.Key, i) } value={ input.Percents[i] } min="0" max="100" step="1" inputmode="numeric" x-model.number={ "values[" + strconv.Itoa(i) + "]" } x-bind:disabled="na"/>
+								%
+							</span>
+						</label>
+					}
+				</div>
+				<p class="mt-3 text-sm tabular-nums" aria-live="polite" x-show="!na" x-bind:class="remaining() === 0 ? 'text-slate-600' : 'text-red-700'"><span x-text="remaining()">{ strconv.Itoa(allocationRemaining(input)) }</span>% remaining</p>
+				<label class={ "mt-3", surveyChoice }>
+					<input class={ surveyControl } type="checkbox" name={ "not_applicable:" + question.Key } value="1" checked?={ input.NotApplicable } x-model="na"/>
+					Not applicable
+				</label>
+			</fieldset>
+		</div>
+	}
+}
+
+func allocationField(key string, category int) string {
+	return "allocation:" + key + ":" + strconv.Itoa(category)
+}
+
+// allocationRemaining is the server-rendered "% remaining" before Alpine
+// takes over.
+func allocationRemaining(input survey.AllocationInput) int {
+	remaining := 100
+	for _, value := range input.Percents {
+		percent, _ := strconv.Atoi(value)
+		remaining -= percent
+	}
+	return remaining
+}
+
+// allocationState is the Alpine state behind the live "% remaining" counter.
+func allocationState(question schema.SnapshotQuestion, input survey.AllocationInput) string {
+	values := make([]any, len(question.Options))
+	for i := range values {
+		values[i] = ""
+		if percent, err := strconv.Atoi(input.Percents[i]); err == nil {
+			values[i] = percent
+		}
+	}
+	encoded, _ := json.Marshal(values)
+	return "{ na: " + strconv.FormatBool(input.NotApplicable) + ", values: " + string(encoded) +
+		", remaining() { return 100 - this.values.reduce((sum, v) => sum + (Number(v) || 0), 0) } }"
+}
+
+func ratingSelected(values []string, value float64) bool {
+	return len(values) == 1 && values[0] == strconv.FormatFloat(value, 'f', -1, 64)
+}
+
+templ surveyVotes(progress survey.SurveyProgress, votes map[string]schema.DriverVote) {
+	<h2 class={ surveyHeading }>Vote for Drivers to improve</h2>
+	<p class="mt-2 text-sm text-slate-600">Choose 1 to 3 Drivers and add a Comment to each Vote. Comments show your name. Global Comments are visible to everyone. Limited Comments are visible only to your Team and its parent Team.</p>
+	for _, group := range voteGroups(progress) {
+		<div class={ surveyCard }>
+			<fieldset class="min-w-0">
+				<legend class="mb-3 max-w-full font-semibold">{ group.Label }</legend>
+				for _, driver := range group.Drivers {
+					{{ vote, chosen := votes[driver.Key] }}
+					<div class="mb-2 space-y-2 last:mb-0" x-data={ "{ chosen: " + strconv.FormatBool(chosen) + " }" }>
+						<label class={ surveyChoice }>
+							<input class={ surveyControl } type="checkbox" name="vote" value={ driver.Key } checked?={ chosen } x-model="chosen"/>
+							{ driver.VoteLabel }
+						</label>
+						<div class="space-y-2" x-show="chosen">
+							<label class="block text-sm">
+								Comment for { driver.Name }
+								<textarea name={ "comment:" + driver.Key } class={ surveyField } x-bind:required="chosen">{ vote.Comment }</textarea>
+							</label>
+							<label class="block text-sm">
+								Visibility for { driver.Name }
+								<select name={ "visibility:" + driver.Key } class={ surveyField }>
+									<option value="global">Global</option>
+									<option value="limited" selected?={ vote.Visibility == schema.CommentLimited }>Limited</option>
+								</select>
+							</label>
+						</div>
+					</div>
+				}
+			</fieldset>
+		</div>
+	}
+}
+
+type voteGroup struct {
+	Label   string
+	Drivers []schema.SnapshotQuestion
+}
+
+func voteGroups(progress survey.SurveyProgress) []voteGroup {
+	groups := []voteGroup{{Label: "Rated lowest"}, {Label: "Rated lower"}, {Label: "Rated highest"}, {Label: "Not applicable"}}
+	for _, driver := range progress.Drivers {
+		rating := progress.Ratings[driver.Key]
+		switch rating {
+		case 1, 2:
+			groups[0].Drivers = append(groups[0].Drivers, driver)
+		case 3:
+			groups[1].Drivers = append(groups[1].Drivers, driver)
+		case 4, 5:
+			groups[2].Drivers = append(groups[2].Drivers, driver)
+		default:
+			groups[3].Drivers = append(groups[3].Drivers, driver)
+		}
+	}
+	var shown []voteGroup
+	for _, group := range groups {
+		if len(group.Drivers) > 0 {
+			shown = append(shown, group)
+		}
+	}
+	return shown
+}
+
+templ surveyCSAT(progress survey.SurveyProgress, answers CSATAnswers) {
+	<h2 class={ surveyHeading }>Rate tools and practices</h2>
+	<p class="mt-2 text-sm text-slate-600">How satisfied are you with each of these? Ratings appear in aggregate. Comments show your name and are optional. Global Comments are visible to everyone. Limited Comments are visible only to your Team and its parent Team.</p>
+	for _, item := range progress.CSAT {
+		{{ comment := answers.Comments[item.Key] }}
+		<div class={ surveyCard }>
+			<fieldset class="min-w-0">
+				<legend class="mb-3 max-w-full font-semibold">{ item.Name }</legend>
+				if item.SurveyItem != "" {
+					<p class="mb-2 text-sm text-slate-600">{ item.SurveyItem }</p>
+				}
+				@surveyChoices("csat", item, answers.Ratings[item.Key])
+				<label class="mt-3 block text-sm">
+					Comment for { item.Name } (optional)
+					<textarea name={ "comment:" + item.Key } class={ surveyField }>{ comment.Comment }</textarea>
+				</label>
+				<label class="mt-2 block text-sm">
+					Visibility for { item.Name }
+					<select name={ "visibility:" + item.Key } class={ surveyField }>
+						<option value="global">Global</option>
+						<option value="limited" selected?={ comment.Visibility == schema.CommentLimited }>Limited</option>
+					</select>
+				</label>
+				if survey.CSATCommentNeedsConfirmation(item) {
+					<label class={ "mt-3", surveyChoice }>
+						<input class={ surveyControl } type="checkbox" name={ "confirm-comment:" + item.Key } value="yes" checked?={ answers.Confirmed[item.Key] }/>
+						I understand that someone who sees my Comment and knows who was eligible to rate this item could infer my self-reported Attribute answer.
+					</label>
+				}
+			</fieldset>
+		</div>
+	}
+}

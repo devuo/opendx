@@ -51,7 +51,7 @@ templ CSATResults(sh Shell, report results.CSATReport) {
 							for _, item := range report.Items {
 								<tr>
 									<th scope="row" class="px-4 py-3">
-										<a href={ templ.SafeURL(detailOrigin(report.Selection).detailPath(CSATPath(report.SnapshotID, item.Key, ""))) } class={ linkClass }>{ item.Name }</a>
+										<a href={ templ.SafeURL(detailOrigin(report.Selection).detailPath(CSATPath(report.SnapshotID, item.Key, ""))) } class={ resultTableLink }>{ item.Name }</a>
 										if item.Description != "" {
 											<p class="mt-1 font-normal text-slate-600">{ item.Description }</p>
 										}
@@ -156,7 +156,7 @@ templ csatOverview(d results.CSATDetail) {
 }
 
 templ csatBreakdowns(d results.CSATDetail) {
-	<div class={ card + " mt-6 relative overflow-x-auto" }>
+	<div class={ card, "mt-6 relative", scrollableResults } role="region" aria-label="CSAT breakdown by Team" tabindex="0">
 		<table class="w-full text-left text-sm">
 			<thead class="border-b border-slate-100 bg-slate-50 text-slate-600">
 				<tr>

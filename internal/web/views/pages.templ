@@ -170,7 +170,7 @@ templ AdminPeople(sh Shell, people []PersonRow, noTeam, synced bool) {
 								if p.Team != nil {
 									{ pathLabel(p.Team.Path) }
 								} else {
-									<span class="text-slate-400">No Team</span>
+									<span class="text-slate-600">No Team</span>
 								}
 							</p>
 							if len(p.Attributes) > 0 {

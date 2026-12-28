@@ -49,7 +49,7 @@ templ participationBar(label string, rc *survey.ResponseCount, hidden bool, chan
 	if hidden {
 		<span class="text-xs text-slate-500">Hidden</span>
 	} else if rc == nil || rc.Total == 0 {
-		<span class="text-xs text-slate-400">—</span>
+		<span class="text-xs text-slate-600">—</span>
 	} else {
 		{{ pct := share(rc.Finished, rc.Total) }}
 		<span class="flex flex-wrap items-center gap-x-2 gap-y-1">

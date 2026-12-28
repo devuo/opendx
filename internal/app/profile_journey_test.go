@@ -39,21 +39,56 @@ func TestProfileJourneyLocal(t *testing.T) {
 	if !*hybridBrowser {
 		t.Skip("requires -hybrid-browser")
 	}
-	runProfileJourney(t, false)
+	runProfileJourney(t, false, time.Now().UTC())
+}
+
+func TestProfileJourneyTuesdayLocal(t *testing.T) {
+	if !*hybridBrowser {
+		t.Skip("requires -hybrid-browser")
+	}
+	now := time.Now().UTC()
+	runProfileJourney(t, false, now.AddDate(0, 0, (int(time.Tuesday-now.Weekday())+7)%7))
 }
 
 func TestProfileJourneyLive(t *testing.T) {
 	if !*profileSend {
 		t.Skip("requires -profile-send")
 	}
-	runProfileJourney(t, true)
+	runProfileJourney(t, true, time.Now().UTC())
 }
 
-func runProfileJourney(t *testing.T, live bool) {
-	now := time.Now().UTC()
-	monday := now.AddDate(0, 0, -(int(now.Weekday())+6)%7)
+func TestProfileMonday(t *testing.T) {
+	start := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	for d := range 7 {
+		now := start.AddDate(0, 0, d)
+		want := start
+		if d > 0 {
+			want = start.AddDate(0, 0, 7)
+		}
+		if got := profileMonday(now); !got.Equal(want) {
+			t.Errorf("%s: got %s, want %s", now.Weekday(), got, want)
+		}
+	}
+}
+
+func profileMonday(now time.Time) time.Time {
+	return now.AddDate(0, 0, (int(time.Monday-now.Weekday())+7)%7)
+}
+
+func runProfileJourney(t *testing.T, live bool, now time.Time) {
+	monday := profileMonday(now)
 	clk := clock.NewFake(now)
 	deps := app.Deps{Clock: clk, LogOutput: io.Discard}
+	// A future Monday would make newly issued Slack tokens look expired.
+	// Restore the sign-in clock after the opening pass and before the browser
+	// follows any invitation. Monday runs need only the usual one-minute tick.
+	opened := make(chan struct{})
+	deps.SchedulerPass = func(at time.Time) {
+		if monday.After(now) && at.After(now) {
+			clk.Set(now)
+			close(opened)
+		}
+	}
 	dir := t.TempDir()
 	web := httptest.NewUnstartedServer(nil)
 	workspaceURL := "https://qa-offline.slack.com/"
@@ -87,7 +122,8 @@ func runProfileJourney(t *testing.T, live bool) {
 		}
 	} else {
 		defer web.Listener.Close()
-		sim = slacksim.New(clk)
+		// Slack issues tokens independently of the scheduler's test clock.
+		sim = slacksim.New(clock.NewFake(now))
 		if err := sim.Start("127.0.0.1:0"); err != nil {
 			t.Fatal(err)
 		}
@@ -124,7 +160,16 @@ func runProfileJourney(t *testing.T, live bool) {
 		inboxes = append(inboxes, "https://app.slack.com/client/"+cfg.SlackTestWorkspace+"/"+channel)
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/", a.Handler())
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if monday.After(now) && clk.Now().After(now) {
+			select {
+			case <-opened:
+			case <-r.Context().Done():
+				return
+			}
+		}
+		a.Handler().ServeHTTP(w, r)
+	})
 	if sim != nil {
 		link := template.Must(template.New("dm").Parse(`<article>{{.Text}}<a target="_blank" href="{{.ButtonURL}}">{{.ButtonLabel}}</a></article>`))
 		for i, id := range cfg.SlackTestUsers {
@@ -140,7 +185,7 @@ func runProfileJourney(t *testing.T, live bool) {
 		}
 	}
 	web.Config.Handler = mux
-	web.TLS = profileTLS(t, now)
+	web.TLS = profileTLS(t, time.Now().UTC())
 	web.StartTLS()
 	defer web.Close()
 	pin := sha256.Sum256(web.Certificate().RawSubjectPublicKeyInfo)
@@ -176,7 +221,7 @@ func runProfileJourney(t *testing.T, live bool) {
 	// The runner signals once all three sign-ins and scheduling have succeeded.
 	var signal [1]byte
 	if _, err := io.ReadFull(out, signal[:]); err == nil && signal[0] == '!' {
-		clk.Advance(time.Minute)
+		clk.Set(monday.Add(time.Minute))
 	}
 	if err := cmd.Wait(); err != nil {
 		t.Fatal("browser journey failed, check delivery before retrying")

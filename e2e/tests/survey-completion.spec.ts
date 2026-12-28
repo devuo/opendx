@@ -64,7 +64,11 @@ test('resume a survey, confirm a named CSAT Comment and correct Allocation total
   await next.tap();
 
   await expect(step).toHaveText('Step 3 of 6');
-  await page.locator('label:has(input[name="csat:issue_tracker"])').first().tap();
+  await expect(page.getByText('Choose N/A for items that don’t apply to you.')).toHaveCount(1);
+  const csat = page.locator('label:has(input[name="csat:issue_tracker"])');
+  await expect(csat.last()).toHaveText('N/A');
+  await expect(csat.last().getByRole('radio')).toHaveAccessibleName('N/A — Not applicable');
+  await csat.first().tap();
   await page.getByRole('textbox').fill('A named Comment in the simulator.');
   await next.tap();
   await expect(alert).toContainText('Confirm that your Comment');

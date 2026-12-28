@@ -69,7 +69,7 @@ jobs:
         run: |
           node e2e/qa/profiles.test.cjs --smoke
           bash -n "e2e/opendx QA.command"
-          go test -tags slackqa ./internal/app -run '^(TestQAPickerBoundary|TestHybridSandboxLocal|TestProfileJourneyLocal)$' -count=1 -timeout=5m -args -hybrid-browser
+          go test -tags slackqa ./internal/app -run '^(TestQAPickerBoundary|TestHybridSandboxLocal|TestProfileJourneyLocal|TestProfileJourneyTuesdayLocal|TestProfileMonday)$' -count=1 -timeout=5m -args -hybrid-browser
 
       - name: Build the simulator
         run: go build -o /dev/null ./cmd/opendx-sim

@@ -295,7 +295,7 @@ func shellNav(sh Shell) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if sh.Viewer != nil && sh.Viewer.Admin {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<div role=\"group\" aria-label=\"Manage\"><p class=\"px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400\" aria-hidden=\"true\">Manage</p><ul class=\"space-y-0.5\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<div role=\"group\" aria-label=\"Manage\"><p class=\"px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-600\" aria-hidden=\"true\">Manage</p><ul class=\"space-y-0.5\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -400,7 +400,7 @@ func shellLink(item navItem, current bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = icon(item.Icon, "size-4 shrink-0 text-slate-400").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = icon(item.Icon, "size-4 shrink-0 text-slate-600").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -488,7 +488,7 @@ func shellUser(v *Viewer) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "</p></div><form method=\"post\" action=\"/logout\"><button type=\"submit\" class=\"rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-indigo-500\" title=\"Sign out\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "</p></div><form method=\"post\" action=\"/logout\"><button type=\"submit\" class=\"rounded-md p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-indigo-500\" title=\"Sign out\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

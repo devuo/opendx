@@ -130,19 +130,22 @@ The plain-text messages from the hybrid rehearsal contain no working links.
 
 The tagged Go tests start one temporary OpenDX server with a fresh QA database.
 They sync the roster, reject scheduling with only two eligible People, assign
-the third, and schedule a two-week Snapshot starting on the current UTC
-week's Monday. A single scheduler tick opens it. The browser signs out of
-OpenDX before following each invitation and each results button. The Slack
+the third, and schedule a two-week Snapshot for today if it’s Monday in UTC
+or for the next Monday otherwise. One scheduler tick opens it. For a future
+Monday, the harness restores the test clock after opening so the time jump
+doesn’t invalidate Slack sign-in tokens. The browser signs out of OpenDX
+before following each invitation and each results button. The Slack
 session stays in its own profile. The test expects two pre-close 404s,
 automatic close on the third Response, three confirmed messages of each
 kind, and Hidden for both the score and count of the Driver with just two
 applicable ratings.
 
-The offline regression uses disposable profiles, simulated OIDC and links
-rendered from the Slack simulator's captured messages.
+The offline checks cover all seven start days and run the browser journey
+both today and on a simulated Tuesday. They use disposable profiles,
+simulated OIDC and links from the Slack simulator’s captured messages.
 
 ```sh
-go test -tags slackqa ./internal/app -run '^TestProfileJourneyLocal$' -count=1 -timeout=5m -args -hybrid-browser
+go test -tags slackqa ./internal/app -run '^(TestProfileMonday|TestProfileJourneyLocal|TestProfileJourneyTuesdayLocal)$' -count=1 -timeout=5m -args -hybrid-browser
 ```
 
 For the live test, register `https://127.0.0.1:18443/auth/slack/callback`

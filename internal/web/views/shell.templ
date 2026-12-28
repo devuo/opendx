@@ -104,7 +104,7 @@ templ shellNav(sh Shell) {
 		</ul>
 		if sh.Viewer != nil && sh.Viewer.Admin {
 			<div role="group" aria-label="Manage">
-				<p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400" aria-hidden="true">Manage</p>
+				<p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-600" aria-hidden="true">Manage</p>
 				<ul class="space-y-0.5">
 					for _, item := range manageNav() {
 						<li>
@@ -125,7 +125,7 @@ templ shellLink(item navItem, current bool) {
 		</a>
 	} else {
 		<a href={ templ.SafeURL(item.Href) } class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500">
-			@icon(item.Icon, "size-4 shrink-0 text-slate-400")
+			@icon(item.Icon, "size-4 shrink-0 text-slate-600")
 			{ item.Label }
 		</a>
 	}
@@ -146,7 +146,7 @@ templ shellUser(v *Viewer) {
 				<p class="truncate text-xs text-slate-500">{ v.Email }</p>
 			</div>
 			<form method="post" action="/logout">
-				<button type="submit" class="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-indigo-500" title="Sign out">
+				<button type="submit" class="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-indigo-500" title="Sign out">
 					@icon("logout", "size-4")
 					<span class="sr-only">Sign out</span>
 				</button>

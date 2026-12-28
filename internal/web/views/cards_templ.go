@@ -298,7 +298,7 @@ func participationBar(label string, rc *survey.ResponseCount, hidden bool, chang
 				return templ_7745c5c3_Err
 			}
 		} else if rc == nil || rc.Total == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<span class=\"text-xs text-slate-400\">—</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<span class=\"text-xs text-slate-600\">—</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

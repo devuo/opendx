@@ -85,6 +85,9 @@ templ TakeSurvey(sh Shell, base string, progress survey.SurveyProgress, step, me
 					case "ratings":
 						<h2 class={ surveyHeading }>Rate the Drivers</h2>
 						<p class="mt-2 text-sm text-slate-600">Your ratings are anonymous in results. Only group results are shown.</p>
+						if hasNA("driver", progress.Drivers) {
+							<p class="mt-1 text-sm text-slate-600">Choose N/A if you don’t know or the question doesn’t apply to you.</p>
+						}
 						@surveyRatings("driver", progress.Drivers, ratings)
 						@surveyRatings("attribute", progress.Attributes, attributes)
 					case "votes":
@@ -155,12 +158,60 @@ templ surveyRatings(kind string, questions []schema.SnapshotQuestion, answers ma
 	}
 }
 
-templ surveyChoices(kind string, question schema.SnapshotQuestion, selected []string) {
-	<div class="grid gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
+// Keep custom labels and genuine zero values (e.g. 0% on an Outcome) intact.
+func abbreviatedNA(kind string, option schema.AnswerOption) bool {
+	return option.Value == 0 && ((kind == "driver" && option.Label == "I don't know / Not applicable") ||
+		(kind == "csat" && option.Label == "Not applicable"))
+}
+
+func hasNA(kind string, questions []schema.SnapshotQuestion) bool {
+	for _, question := range questions {
 		for _, option := range question.Options {
-			<label class={ surveyChoice }>
-				<input class={ surveyControl } type="radio" name={ kind + ":" + question.Key } value={ strconv.FormatFloat(option.Value, 'f', -1, 64) } checked?={ ratingSelected(selected, option.Value) } required/>
-				{ option.Label }
+			if abbreviatedNA(kind, option) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// A short scale fits in one row on wide screens. Longer lists and
+// categorical Attributes use the available width to wrap at readable sizes.
+func scaleLayout(kind string, count int) string {
+	switch {
+	case kind == "attribute" || count > 7:
+		return "grid gap-1 min-[360px]:grid-cols-2 sm:grid-cols-3"
+	case kind == "driver" && count == 6:
+		return "grid grid-cols-3 gap-1 sm:flex sm:gap-0"
+	default:
+		return "flex flex-wrap gap-1 sm:flex-nowrap sm:gap-0"
+	}
+}
+
+const scaleSegment = "relative flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-300 bg-white px-1 py-2 text-center text-sm text-slate-800 hover:border-indigo-400 hover:bg-indigo-50 has-checked:z-10 has-checked:border-indigo-600 has-checked:bg-indigo-600 has-checked:font-medium has-checked:text-white has-focus-visible:z-20 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-indigo-600 forced-colors:has-checked:border-double forced-colors:has-checked:border-4"
+
+templ surveyChoices(kind string, question schema.SnapshotQuestion, selected []string) {
+	{{ joined := kind != "attribute" && len(question.Options) <= 7 }}
+	<div class={ scaleLayout(kind, len(question.Options)) }>
+		for _, option := range question.Options {
+			{{ abbreviated := abbreviatedNA(kind, option) }}
+			<label class={ scaleSegment, templ.KV("sm:rounded-none sm:first:rounded-l-lg sm:last:rounded-r-lg sm:not-first:border-l-0", joined), templ.KV("basis-2/5 sm:basis-0", joined && kind != "driver") }>
+				<input
+					class="absolute inset-0 size-full cursor-pointer opacity-0"
+					type="radio"
+					name={ kind + ":" + question.Key }
+					value={ strconv.FormatFloat(option.Value, 'f', -1, 64) }
+					checked?={ ratingSelected(selected, option.Value) }
+					required
+					if abbreviated {
+						aria-label={ "N/A — " + option.Label }
+					}
+				/>
+				if abbreviated {
+					N/A
+				} else {
+					{ option.Label }
+				}
 			</label>
 		}
 	</div>
@@ -315,6 +366,9 @@ templ surveyCSAT(progress survey.SurveyProgress, answers CSATAnswers) {
 	<h2 class={ surveyHeading }>Rate tools and practices</h2>
 	<p class="mt-2 text-sm text-slate-600">How satisfied are you with each of these? Ratings appear only in aggregate. Comments show your name, never your rating. Global Comments are visible to everyone. </p>
 	@commentAudience(progress.TeamName)
+	if hasNA("csat", progress.CSAT) {
+		<p class="mt-1 text-sm text-slate-600">Choose N/A for items that don’t apply to you.</p>
+	}
 	for _, item := range progress.CSAT {
 		{{ comment := answers.Comments[item.Key] }}
 		<div class={ surveyCard }>

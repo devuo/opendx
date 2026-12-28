@@ -95,7 +95,7 @@ templ activityList(items []HomeActivity, today time.Time, unavailable bool) {
 			<ol tabindex="0" aria-labelledby="activity-heading" class="divide-y divide-slate-100 overflow-y-auto md:min-h-0 md:flex-1">
 				for _, it := range items {
 					<li class="flex gap-3 px-5 py-3 text-sm">
-						<time class="w-14 shrink-0 pt-px text-xs tabular-nums text-slate-400" datetime={ it.At.UTC().Format(time.RFC3339) } title={ ShortDate(it.At) }>{ activityWhen(today, it.At) }</time>
+						<time class="w-14 shrink-0 pt-px text-xs tabular-nums text-slate-600" datetime={ it.At.UTC().Format(time.RFC3339) } title={ ShortDate(it.At) }>{ activityWhen(today, it.At) }</time>
 						<span class="min-w-0">
 							<span class="block font-medium text-slate-800">
 								if it.Href != "" {
@@ -450,7 +450,7 @@ templ memberHome(p HomePage) {
 		<nav aria-label="Shortcuts" class={ card + " self-start p-2" }>
 			for _, item := range primaryNav(p.Shell)[1:] {
 				<a href={ templ.SafeURL(item.Href) } class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-slate-50">
-					@icon(item.Icon, "size-4 text-slate-400")
+					@icon(item.Icon, "size-4 text-slate-600")
 					{ item.Label }
 				</a>
 			}
@@ -460,6 +460,6 @@ templ memberHome(p HomePage) {
 
 templ devFooter(p HomePage) {
 	if p.Outbox {
-		<p class="mt-10 text-center text-xs text-slate-400">Local development · <a class="underline hover:text-slate-600" href="/dev/slack-outbox">Slack outbox</a></p>
+		<p class="mt-10 text-center text-xs text-slate-600">Local development · <a class="underline hover:text-slate-600" href="/dev/slack-outbox">Slack outbox</a></p>
 	}
 }

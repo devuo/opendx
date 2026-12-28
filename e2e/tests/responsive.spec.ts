@@ -32,6 +32,16 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
       const options = questions.first().getByRole('radio');
       const labels = questions.first().locator('label');
       const initial = await appearance(labels.nth(1));
+      await expect(page.getByText("Choose N/A if you don’t know or the question doesn’t apply to you.")).toHaveCount(1);
+      await expect(labels.last()).toHaveText('N/A');
+      await expect(options.last()).toHaveAccessibleName(/I don't know \/ Not applicable/);
+      await expect(options.last()).toHaveValue('0');
+      const rows = await labels.evaluateAll(nodes => new Set(nodes.map(node => node.getBoundingClientRect().top)).size);
+      expect(rows).toBe(mobile ? 2 : 1);
+      if (!mobile) {
+        const first = (await labels.first().boundingBox())!;
+        expect((await labels.nth(1).boundingBox())!.x).toBeCloseTo(first.x + first.width, 0);
+      }
       expect(await page.locator('fieldset label').evaluateAll((nodes) =>
         nodes.every((node) => node.getBoundingClientRect().height >= 44 && node.getBoundingClientRect().width >= 44),
       )).toBe(true);
@@ -47,6 +57,7 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
       }
       await expect(options.nth(1)).toBeChecked();
       expect(await appearance(labels.nth(1))).not.toBe(initial);
+      await expect(labels.nth(1)).toHaveCSS('color', 'rgb(255, 255, 255)');
       await capture('survey');
 
       for (const question of (await questions.all()).slice(1)) {
@@ -54,6 +65,10 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
         if (mobile) await first.tap();
         else await first.getByRole('radio').press('Space');
       }
+      const excluded = questions.nth(1).getByRole('radio').last();
+      if (mobile) await excluded.tap();
+      else await excluded.press('Space');
+      await expect(excluded).toBeChecked();
       await activate(page.getByRole('button', { name: 'Continue' }));
       await expect(step).toHaveText('Step 2 of 5');
       await fitsViewport(page);
@@ -62,6 +77,7 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
       await expect(options.nth(1)).toBeChecked();
       expect(await appearance(labels.nth(1))).not.toBe(initial);
 
+      await expect(excluded).toBeChecked();
       await activate(page.locator('#brand-header a'));
       await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
       await fitsViewport(page);

@@ -831,7 +831,7 @@ func activityList(items []HomeActivity, today time.Time, unavailable bool) templ
 				return templ_7745c5c3_Err
 			}
 			for _, it := range items {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "<li class=\"flex gap-3 px-5 py-3 text-sm\"><time class=\"w-14 shrink-0 pt-px text-xs tabular-nums text-slate-400\" datetime=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "<li class=\"flex gap-3 px-5 py-3 text-sm\"><time class=\"w-14 shrink-0 pt-px text-xs tabular-nums text-slate-600\" datetime=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3701,7 +3701,7 @@ func memberHome(p HomePage) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = icon(item.Icon, "size-4 text-slate-400").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = icon(item.Icon, "size-4 text-slate-600").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3749,7 +3749,7 @@ func devFooter(p HomePage) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		if p.Outbox {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 296, "<p class=\"mt-10 text-center text-xs text-slate-400\">Local development · <a class=\"underline hover:text-slate-600\" href=\"/dev/slack-outbox\">Slack outbox</a></p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 296, "<p class=\"mt-10 text-center text-xs text-slate-600\">Local development · <a class=\"underline hover:text-slate-600\" href=\"/dev/slack-outbox\">Slack outbox</a></p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

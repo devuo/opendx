@@ -22,6 +22,7 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
 
       const page = await openDelivered(context, 'U0000002', 'Take survey');
       await signInWithSlack(page, 'Ben Okafor');
+      await expect(page.getByText('DX', { exact: true })).toBeVisible();
       const activate = (item: Locator) => mobile ? item.tap() : item.press('Enter');
       const capture = (name: string) => page.screenshot({ path: info.outputPath(`${name}-${viewport.width}.png`) });
       const step = page.locator('[aria-current="step"]');

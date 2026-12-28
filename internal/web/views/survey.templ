@@ -364,13 +364,13 @@ func voteGroups(progress survey.SurveyProgress) []voteGroup {
 
 templ surveyCSAT(progress survey.SurveyProgress, answers CSATAnswers) {
 	<h2 class={ surveyHeading }>Rate tools and practices</h2>
-	<p class="mt-2 text-sm text-slate-600">How satisfied are you with each of these? Ratings appear only in aggregate. Comments show your name, never your rating. Global Comments are visible to everyone. </p>
-	@commentAudience(progress.TeamName)
-	if hasNA("csat", progress.CSAT) {
-		<p class="mt-1 text-sm text-slate-600">Choose N/A for items that don’t apply to you.</p>
-	}
+	<p class="mt-2 text-sm text-slate-600">
+		How satisfied are you? Ratings appear only in group results.
+		if hasNA("csat", progress.CSAT) {
+			<span>Choose N/A for items that don’t apply to you.</span>
+		}
+	</p>
 	for _, item := range progress.CSAT {
-		{{ comment := answers.Comments[item.Key] }}
 		<div class={ surveyCard }>
 			<fieldset class="min-w-0">
 				<legend class="mb-3 max-w-full font-semibold">{ item.Name }</legend>
@@ -379,26 +379,68 @@ templ surveyCSAT(progress survey.SurveyProgress, answers CSATAnswers) {
 				}
 				@surveyChoices("csat", item, answers.Ratings[item.Key])
 			</fieldset>
-			<fieldset class="mt-5 min-w-0 border-t border-slate-200">
-				<legend class="pr-3 text-sm font-medium text-slate-700">Optional named Comment</legend>
-				<label class="mt-3 block text-sm">
-					Comment for { item.Name } (optional)
-					<textarea name={ "comment:" + item.Key } class={ surveyField }>{ comment.Comment }</textarea>
-				</label>
-				<label class="mt-2 block text-sm">
-					Comment visibility for { item.Name }
-					<select name={ "visibility:" + item.Key } class={ surveyField }>
-						<option value="global">Global</option>
-						<option value="limited" selected?={ comment.Visibility == schema.CommentLimited }>Limited</option>
-					</select>
-				</label>
-				if survey.CSATCommentNeedsConfirmation(item) {
-					<label class={ "mt-3", surveyChoice }>
-						<input class={ surveyControl } type="checkbox" name={ "confirm-comment:" + item.Key } value="yes" checked?={ answers.Confirmed[item.Key] }/>
-						I understand that someone who sees my Comment and knows who was eligible to rate this item could infer my self-reported Attribute answer.
-					</label>
-				}
-			</fieldset>
+			@csatComment(item, progress.TeamName, answers)
 		</div>
 	}
+}
+
+templ csatComment(item schema.SnapshotQuestion, teamName string, answers CSATAnswers) {
+	{{ comment, editing := answers.Comments[item.Key] }}
+	{{ restricted := survey.CSATCommentNeedsConfirmation(item) }}
+	{{ accepted := editing && (!restricted || answers.Confirmed[item.Key]) }}
+	{{ limited := comment.Visibility == schema.CommentLimited }}
+	<div class="mt-2 text-sm" x-data={ "{ editing: " + strconv.FormatBool(editing) + ", accepted: " + strconv.FormatBool(accepted) + ", limited: " + strconv.FormatBool(limited) + " }" }>
+		if restricted {
+			<p id={ "eligibility-" + item.Key } class="mt-3 text-sm text-slate-600">A named Comment may reveal which answer made you eligible.</p>
+			<input type="hidden" name={ "confirm-comment:" + item.Key } value="yes" disabled?={ !accepted } :disabled="!accepted"/>
+		}
+		<button
+			type="button"
+			x-ref="add"
+			class={ moreLink + " min-h-11" }
+			hidden?={ accepted }
+			:hidden="accepted"
+			aria-controls={ "comment-editor-" + item.Key }
+			:aria-expanded="editing"
+			if restricted {
+				aria-describedby={ "eligibility-" + item.Key }
+			}
+			@click="accepted = true; editing = true; $nextTick(() => $refs.text.focus())"
+		>
+			<span :hidden="editing" hidden?={ editing }>Add named Comment</span>
+			<span :hidden="!editing" hidden?={ !editing }>Confirm named Comment</span>
+			<span class="sr-only">{ " for " + item.Name }</span>
+		</button>
+		<fieldset
+			id={ "comment-editor-" + item.Key }
+			class="mt-3 min-w-0"
+			hidden?={ !editing }
+			:hidden="!editing"
+			disabled?={ !editing }
+			:disabled="!editing"
+		>
+			<legend class="sr-only">Named Comment for { item.Name }</legend>
+			<label class="block font-medium">
+				Comment with your name
+				<textarea x-ref="text" name={ "comment:" + item.Key } class={ surveyField + " font-normal" }>{ comment.Comment }</textarea>
+			</label>
+			<div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+				<label class="min-w-0">
+					<span class="sr-only">Comment visibility for { item.Name }</span>
+					<select name={ "visibility:" + item.Key } class={ fieldInput + " min-h-11" } x-ref="audience" @change="limited = $el.value === 'limited'">
+						<option value="global">Global · Everyone</option>
+						<option value="limited" selected?={ limited }>Limited</option>
+					</select>
+				</label>
+				<button
+					type="button"
+					class="min-h-11 rounded font-medium text-slate-600 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-indigo-600"
+					@click="$refs.text.value = ''; $refs.audience.value = 'global'; limited = false; accepted = false; editing = false; $nextTick(() => $refs.add.focus())"
+				>Remove Comment<span class="sr-only">{ " for " + item.Name }</span></button>
+			</div>
+			<div hidden?={ !limited } :hidden="!limited">
+				@commentAudience(teamName)
+			</div>
+		</fieldset>
+	</div>
 }

@@ -23,7 +23,7 @@ var (
 	ErrAttributeAnswersRequired = errors.New("Choose one option for each Attribute.")
 	ErrOutcomesRequired         = errors.New("Choose one answer for each Outcome.")
 	ErrCSATRequired             = errors.New("Choose one rating for each CSAT item, and a visibility for each Comment.")
-	ErrCSATCommentConfirmation  = errors.New("Confirm that your Comment could reveal your self-reported Attribute answer, or clear the Comment to continue.")
+	ErrCSATCommentConfirmation  = errors.New("Confirm or remove your named Comment to continue.")
 	ErrAllocationTotal          = errors.New("Split each Allocation question into whole percentages that total 100%, or choose Not applicable.")
 	ErrWorkflowsRequired        = errors.New("Choose one answer for each question.")
 )

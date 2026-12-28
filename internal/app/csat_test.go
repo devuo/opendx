@@ -191,12 +191,12 @@ func TestCSATStepTakesOptionalCommentsAndPublishesResults(t *testing.T) {
 	first := login(1)
 	path := answerUntilCSAT(t, first, frontend)
 	page := first.Get(path)
-	for _, want := range []string{"Very dissatisfied", "Very satisfied", "Not applicable", "Comments show your name, never your rating", "Optional named Comment"} {
+	for _, want := range []string{"Very dissatisfied", "Very satisfied", "Not applicable", "Ratings appear only in group results", "Add named Comment"} {
 		if !strings.Contains(page.Body, want) {
 			t.Errorf("CSAT step missing %q", want)
 		}
 	}
-	if !strings.Contains(page.Body, "could infer my self-reported Attribute answer") ||
+	if !strings.Contains(page.Body, "A named Comment may reveal which answer made you eligible.") ||
 		!strings.Contains(page.Body, `name="confirm-comment:issue_tracker"`) ||
 		strings.Contains(page.Body, `name="confirm-comment:ci_cd"`) {
 		t.Error("expected disclosure confirmation only on the Attribute-restricted item")

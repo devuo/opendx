@@ -68,15 +68,51 @@ test('resume a survey, confirm a named CSAT Comment and correct Allocation total
   const csat = page.locator('label:has(input[name="csat:issue_tracker"])');
   await expect(csat.last()).toHaveText('N/A');
   await expect(csat.last().getByRole('radio')).toHaveAccessibleName('N/A — Not applicable');
+  const add = page.getByRole('button', { name: 'Add named Comment' });
+  const remove = page.getByRole('button', { name: 'Remove Comment' });
+  const editor = page.getByRole('textbox');
+  const audience = page.getByRole('combobox');
+  const confirmation = page.locator('input[name="confirm-comment:issue_tracker"]');
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(editor).toHaveCount(0);
+  await expect(audience).toHaveCount(0);
+  await expect(confirmation).toBeDisabled();
+  await expect(add).toHaveAccessibleDescription(/which answer made you eligible/);
   await csat.first().tap();
-  await page.getByRole('textbox').fill('A named Comment in the simulator.');
-  await next.tap();
-  await expect(alert).toContainText('Confirm that your Comment');
-  await expect(page.getByRole('textbox')).toHaveValue('A named Comment in the simulator.');
+  await add.press('Enter');
+  await expect(editor).toBeFocused();
+  await editor.fill('Discard this.');
+  await remove.tap();
+  await expect(add).toBeFocused();
+  await expect(confirmation).toBeDisabled();
+  await add.tap();
+  await expect(editor).toHaveValue('');
+  await expect(confirmation).toBeEnabled();
+  await editor.fill('A named Comment in the simulator.');
+  await audience.selectOption('limited');
+  await expect(page.getByText(/Limited Comments are visible/)).toBeVisible();
   await capture('csat');
-  await page.locator('label:has(input[name="confirm-comment:issue_tracker"])').tap();
-  await next.tap();
 
+  // A stale client submits the Comment without the opt-in. The server
+  // must require a deliberate action again, preserving the editor contents.
+  await page.route('**/survey/*/csat', async route => {
+    const data = new URLSearchParams(route.request().postData()!);
+    data.delete('confirm-comment:issue_tracker');
+    await route.continue({ postData: data.toString() });
+  }, { times: 1 });
+  await next.tap();
+  await expect(alert).toContainText('Confirm');
+  await expect(editor).toHaveValue('A named Comment in the simulator.');
+  await expect(audience).toHaveValue('limited');
+  await expect(confirmation).toBeDisabled();
+  await page.getByRole('button', { name: 'Confirm named Comment' }).tap();
+  await next.tap();
+  await expect(step).toHaveText('Step 4 of 6');
+  await page.getByRole('link', { name: 'Back' }).tap();
+  await expect(editor).toHaveValue('A named Comment in the simulator.');
+  await expect(audience).toHaveValue('limited');
+  await expect(confirmation).toBeEnabled();
+  await next.tap();
   await expect(step).toHaveText('Step 4 of 6');
   const splits = page.locator('fieldset');
   for (const question of (await splits.all()).slice(1)) {

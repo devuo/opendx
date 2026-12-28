@@ -28,8 +28,7 @@ func (s *server) requireAdmin(next adminHandler) http.HandlerFunc {
 			return
 		}
 		if !p.Admin {
-			s.renderStatus(w, r, http.StatusForbidden, views.Message("Admins only",
-				"Only Admins can change settings, Teams, People, Snapshots and Nudges."))
+			s.renderStatus(w, r, http.StatusForbidden, views.StatusPage("lock", "Admins only", "Only Admins can change settings, Teams, People, Snapshots and Nudges.", "/", "Back to Overview"))
 			return
 		}
 		next(w, r, p)

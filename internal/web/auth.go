@@ -124,7 +124,12 @@ func signInURL(path, next string) string {
 }
 
 func (s *server) loginPage(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, views.Login(s.slack.enabled(), s.DevLogin, signInURL("/auth/slack", r.URL.Query().Get("next"))))
+	next := deliveredDestination(r.URL.Query().Get("next"))
+	var destination string
+	if next != "" {
+		destination = deliveredPath.FindStringSubmatch(next)[1]
+	}
+	s.render(w, r, views.Login(s.slack.enabled(), s.DevLogin, signInURL("/auth/slack", next), destination))
 }
 
 // slackStart sends the browser to Slack to sign in to the web app.

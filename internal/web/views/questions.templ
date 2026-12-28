@@ -9,7 +9,7 @@ import (
 )
 
 const questionLibraryPath = "/settings/questions"
-const questionInputClass = "block w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+const questionInputClass = settingsField
 
 func questionPath(q schema.SnapshotQuestion) string {
 	return questionLibraryPath + "/" + q.Kind + "/" + q.Key
@@ -32,19 +32,16 @@ func questionKind(kind string) string {
 
 templ QuestionLibrary(sh Shell, questions []schema.SnapshotQuestion) {
 	@AppShell(sh, "Question library") {
-		<a href="/settings/snapshot" class={ linkClass }>← Snapshot settings</a>
-		<div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-			<h1 class="text-2xl font-semibold">Question library</h1>
-			<div class="flex gap-4">
-				<a href="/settings/questions/new-driver" class={ linkClass }>Add Driver</a>
-				<a href="/settings/questions/new-workflow" class={ linkClass }>Add Workflow</a>
-			</div>
+		@settingsHeader("Question library", questionLibraryPath)
+		<div class="flex flex-wrap justify-end gap-2">
+			<a href="/settings/questions/new-driver" class={ secondaryButton }>Add Driver</a>
+			<a href="/settings/questions/new-workflow" class={ secondaryButton }>Add Workflow</a>
 		</div>
-		<ul class="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+		<ul class={ card + " mt-4 divide-y divide-slate-100 text-sm [overflow-wrap:anywhere]" }>
 			for _, q := range questions {
 				<li class="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-					<a href={ templ.SafeURL(questionPath(q)) } class={ linkClass }>{ q.Name }</a>
-					<span class="text-sm text-slate-600">{ questionKind(q.Kind) }</span>
+					<a href={ templ.SafeURL(questionPath(q)) } class={ moreLink }>{ q.Name }</a>
+					<span class="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">{ questionKind(q.Kind) }</span>
 				</li>
 			}
 		</ul>
@@ -61,12 +58,12 @@ templ QuestionEdit(sh Shell, editor survey.QuestionEditor, org string) {
 	}
 	@AppShell(sh, title) {
 		<script src="/static/question-editor.js" defer></script>
-		<a href="/settings/questions" class={ linkClass }>← Question library</a>
-		<h1 class="mt-4 text-2xl font-semibold">{ title }</h1>
+		<a href="/settings/questions" class={ moreLink }>← Question library</a>
+		<h1 class={ pageTitle + " mt-4" }>{ title }</h1>
 		if editor.HasResponses {
 			<p class="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900" role="status">This question already has Responses. If its meaning has changed, archive it and add a new question.</p>
 		}
-		<form method="post" action={ templ.SafeURL(action) } class="mt-4 space-y-4" data-question-editor data-company={ survey.RenderText("{company}", org) }>
+		<form method="post" action={ templ.SafeURL(action) } class={ settingsCard + " space-y-4 text-sm" } data-question-editor data-company={ survey.RenderText("{company}", org) }>
 			<label class="block">
 				Name
 				<input class={ questionInputClass } name="name" value={ q.Name } required/>
@@ -85,7 +82,7 @@ templ QuestionEdit(sh Shell, editor survey.QuestionEditor, org string) {
 				@workflowFields(editor)
 			}
 			if q.Key != "" || q.Kind == "workflow" {
-				<fieldset class="space-y-2">
+				<fieldset class="min-w-0 space-y-2">
 					<legend class="font-medium">Answer options</legend>
 					if q.Kind == "workflow" && !editor.OptionsLocked {
 						<p class="text-sm text-slate-600">Give each option the representative number, in the unit above, used to score it.</p>
@@ -102,7 +99,7 @@ templ QuestionEdit(sh Shell, editor survey.QuestionEditor, org string) {
 						<template data-new-option>
 							@questionOption(q.Kind, schema.AnswerOption{}, -1, false)
 						</template>
-						<button type="button" class={ linkClass } data-add-option>Add option</button>
+						<button type="button" class={ moreLink } data-add-option>Add option</button>
 					}
 				</fieldset>
 			}
@@ -131,7 +128,7 @@ templ QuestionEdit(sh Shell, editor survey.QuestionEditor, org string) {
 					<p class="mt-3 text-sm">Vote label <span class="font-medium" data-preview-vote>{ survey.RenderText(q.VoteLabel, org) }</span></p>
 				}
 			</section>
-			<button class="rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700" type="submit">Save question</button>
+			<button class={ primaryButton } type="submit">Save question</button>
 		</form>
 		if q.Key != "" {
 			<details class="mt-8 border-t border-slate-200 pt-4">
@@ -148,14 +145,14 @@ templ QuestionEdit(sh Shell, editor survey.QuestionEditor, org string) {
 templ questionOption(kind string, option schema.AnswerOption, position int, locked bool) {
 	<div class="flex flex-wrap items-center gap-2" data-option-row>
 		<input type="hidden" name="option_position" value={ strconv.Itoa(position) }/>
-		<input class="min-w-32 grow rounded-md border border-slate-300 px-3 py-1.5 text-sm" aria-label="Option label" name="option_label" value={ option.Label } required/>
+		<input class={ fieldInput + " min-w-0 grow basis-36" } aria-label="Option label" name="option_label" value={ option.Label } required/>
 		if !locked {
 			if kind == "workflow" || kind == "outcome" {
 				<input class="w-28 rounded-md border border-slate-300 px-3 py-1.5 text-sm" aria-label="Representative number" type="number" step="any" name="option_value" value={ strconv.FormatFloat(option.Value, 'f', -1, 64) } required/>
 			}
-			<button type="button" class={ linkClass } data-option-action="up" aria-label="Move option up">↑</button>
-			<button type="button" class={ linkClass } data-option-action="down" aria-label="Move option down">↓</button>
-			<button type="button" class={ linkClass } data-option-action="remove">Remove</button>
+			<button type="button" class={ smallButton } data-option-action="up" aria-label="Move option up">↑</button>
+			<button type="button" class={ smallButton } data-option-action="down" aria-label="Move option down">↓</button>
+			<button type="button" class={ smallButton } data-option-action="remove">Remove</button>
 		}
 	</div>
 }
@@ -167,7 +164,7 @@ templ workflowFields(editor survey.QuestionEditor) {
 		<input class={ questionInputClass } name="unit" value={ q.Unit } placeholder="hours/week" required/>
 		<span class="text-sm text-slate-600">For example hours/week, times/month or %. A Workflow that supports time loss is measured in { survey.TimeLossUnit }.</span>
 	</label>
-	<fieldset class="space-y-2">
+	<fieldset class="min-w-0 space-y-2">
 		<legend class="font-medium">Optimal range</legend>
 		<p class="text-sm text-slate-600">Answers inside this range count as in target. Leave one side empty for an open range.</p>
 		<div class="flex flex-wrap gap-4">

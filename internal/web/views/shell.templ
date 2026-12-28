@@ -162,6 +162,12 @@ templ avatar(name, size string) {
 templ icon(name, class string) {
 	<svg class={ class } viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 		switch name {
+			case "lock":
+				<rect x="4" y="10" width="16" height="11" rx="3"></rect>
+				<path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"></path>
+			case "info":
+				<circle cx="12" cy="12" r="9"></circle>
+				<path d="M12 11v5m0-9v.25"></path>
 			case "home":
 				<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path>
 			case "pencil":

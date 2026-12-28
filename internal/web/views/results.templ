@@ -8,6 +8,8 @@ import (
 	"github.com/devuo/opendx/internal/results"
 )
 
+const driverTableLink = "rounded-sm text-indigo-700 underline-offset-4 hover:text-indigo-900 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+
 templ DriversResults(sh Shell, report results.DriversReport, sort, direction string) {
 	@AppShell(sh, "Drivers results") {
 		<h1 class={ pageTitle }>Results</h1>
@@ -53,7 +55,7 @@ templ DriversResults(sh Shell, report results.DriversReport, sort, direction str
 								for _, driver := range report.Drivers {
 									<tr>
 										<th scope="row" class="px-4 py-3">
-											<a href={ templ.SafeURL((DriverPlan{Filter: report.Filter}).Path(DriverPath(report.SnapshotID, driver.Key, ""), false)) } class={ linkClass }>{ driver.Name }</a>
+											<a href={ templ.SafeURL((DriverPlan{Filter: report.Filter}).Path(DriverPath(report.SnapshotID, driver.Key, ""), false)) } class={ driverTableLink }>{ driver.Name }</a>
 											<p class="mt-1 font-normal text-slate-600">{ driver.SurveyItem }</p>
 										</th>
 										if driver.Score == nil {
@@ -202,7 +204,7 @@ templ driversSortHeader(report results.DriversReport, label, column, sort, direc
 		query.Set("direction", next)
 	}}
 	<th scope="col" aria-sort={ current } class="px-4 py-3">
-		<a href={ templ.SafeURL(fmt.Sprintf("/results/%d?%s", report.SnapshotID, query.Encode())) } class={ linkClass }>
+		<a href={ templ.SafeURL(fmt.Sprintf("/results/%d?%s", report.SnapshotID, query.Encode())) } class={ driverTableLink }>
 			{ label }
 			if current == "ascending" {
 				<span aria-hidden="true">↑</span>

@@ -139,3 +139,25 @@ func TestSurveyIsAFocusedPageThatLeadsToOverview(t *testing.T) {
 		t.Errorf("finished survey still links Home: %v", links)
 	}
 }
+
+func TestSettingsTabsIdentifyCurrentPage(t *testing.T) {
+	adm := admin(t, apptest.New(t))
+	paths := []string{snapshotSettings, snapshotSettings + "/nudges", snapshotSettings + "/attributes", "/settings/questions"}
+	for _, path := range paths {
+		doc, err := html.Parse(strings.NewReader(adm.Get(path).Body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		nav := find(byID(doc, "main"), func(n *html.Node) bool { return n.Data == "nav" && attr(n, "aria-label") == "Snapshot settings" })
+		if nav == nil {
+			t.Errorf("%s missing Snapshot settings navigation", path)
+			continue
+		}
+		for _, dest := range paths {
+			link := find(nav, func(n *html.Node) bool { return n.Data == "a" && attr(n, "href") == dest })
+			if link == nil || (attr(link, "aria-current") == "page") != (path == dest) {
+				t.Errorf("%s missing or incorrectly marked tab %s", path, dest)
+			}
+		}
+	}
+}

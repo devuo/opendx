@@ -34,7 +34,7 @@ templ CSATResults(sh Shell, report results.CSATReport) {
 				}
 			}
 			if len(report.Items) == 0 {
-				<p class="mt-6 text-slate-600">This Snapshot has no CSAT items.</p>
+				@emptyState("chart", "This Snapshot has no CSAT items.", "Respondents weren’t asked to rate tools or services. Open the Summary to see Participation and Outcomes.", resultsTabURL(report.Selection, "summary"), "View Summary")
 			} else {
 				<div class={ card + " mt-6 relative overflow-x-auto" }>
 					<table class="w-full text-left text-sm">

@@ -335,8 +335,8 @@ func TestLastAdminCantBeRemoved(t *testing.T) {
 	me := activePerson(t, true)
 	admin := h.Client()
 	admin.LoginAs(me.SlackUserID)
-	if res := admin.PostForm("/admin/people/"+me.SlackUserID+"/admin", url.Values{"admin": {"false"}}); res.Status != http.StatusConflict {
-		t.Fatalf("removing the last Admin: status %d, want 409", res.Status)
+	if res := admin.PostForm("/admin/people/"+me.SlackUserID+"/admin", url.Values{"admin": {"false"}}); res.Status != http.StatusConflict || !strings.Contains(res.Body, `id="brand-header"`) || !strings.Contains(res.Body, `href="/admin/people"`) {
+		t.Fatalf("removing the last Admin: expected a branded 409 with a link to People, got status %d", res.Status)
 	}
 	if res := admin.Get("/admin/people"); res.Status != http.StatusOK {
 		t.Fatalf("last Admin lost access: status %d", res.Status)
@@ -446,6 +446,13 @@ func TestSlackSignInReturnsToDeliveredLink(t *testing.T) {
 			t.Fatalf("GET %s: %d Location %q", path, res.Status, res.Header.Get("Location"))
 		}
 		login := c.Get(res.Header.Get("Location"))
+		destination := "the survey"
+		if strings.HasPrefix(path, "/results/") {
+			destination = "Snapshot results"
+		}
+		if !strings.Contains(login.Body, "After sign-in") || !strings.Contains(login.Body, destination) {
+			t.Errorf("missing destination guidance for %s", path)
+		}
 		start := "/auth/slack" + query
 		if !strings.Contains(login.Body, `href="`+start+`"`) {
 			t.Fatalf("missing Slack link %q in %s", start, login.Body)
@@ -460,6 +467,9 @@ func TestSlackSignInIgnoresOtherDestinations(t *testing.T) {
 	h := apptest.New(t)
 	who := slackIdentity(activePerson(t, false))
 	for _, next := range []string{"https://example.org", "//example.org", "/admin/people", "/survey/0", "/survey/1/finish", "/results/42?filter=x", "/results/1|extra"} {
+		if login := h.Client().Get("/login?next=" + url.QueryEscape(next)); strings.Contains(login.Body, "After sign-in") || !strings.Contains(login.Body, `href="/auth/slack"`) {
+			t.Errorf("unexpected destination on sign-in page for %q", next)
+		}
 		res := h.Client().SignInWithSlackAt(who, "/auth/slack?next="+url.QueryEscape(next))
 		if res.Status != http.StatusSeeOther || res.Header.Get("Location") != "/" {
 			t.Errorf("next %q: %d Location %q, want home", next, res.Status, res.Header.Get("Location"))

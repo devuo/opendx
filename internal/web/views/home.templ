@@ -17,17 +17,13 @@ templ Home(p HomePage) {
 }
 
 templ homeSignedOut(p HomePage) {
-	@brandLayout("Home") {
-		<h1 class="text-3xl font-semibold tracking-tight">Developer experience, measured together.</h1>
-		<p class="mt-3 text-slate-600">You're not signed in.</p>
-		<div class="mt-6 flex flex-wrap gap-3">
-			<a href="/login" class={ primaryButton }>Sign in</a>
-			if p.DevLogin {
-				<a href="/dev/login" class={ secondaryButton }>Dev login</a>
-			}
-		</div>
+	@accessCard("Home", "chart", "Welcome to OpenDX", "Sign in to complete a Snapshot survey or explore your organization’s published results.") {
+		<a href="/login" class={ primaryButton + " min-h-11" }>Sign in</a>
+		if p.DevLogin {
+			<a href="/dev/login" class={ secondaryButton + " min-h-11" }>Dev login</a>
+		}
 		if p.Outbox {
-			<p class="mt-8 text-sm"><a class={ linkClass } href="/dev/slack-outbox">Slack outbox</a></p>
+			<a class={ textLink + " text-sm" } href="/dev/slack-outbox">Slack outbox</a>
 		}
 	}
 }

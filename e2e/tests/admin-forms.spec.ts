@@ -12,8 +12,12 @@ test('admin forms fit small screens and retain drafts after validation', async (
   const go = (path: string) => page.goto(new URL(path, page.url()).href);
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 720 });
-    for (const path of ['/admin/teams', '/settings/snapshot/attributes', '/settings/snapshot']) {
+    for (const path of ['/admin/teams', '/settings/questions', '/settings/snapshot/nudges', '/settings/snapshot/attributes', '/settings/snapshot']) {
       await go(path);
+      if (path.startsWith('/settings/')) {
+        const tabs = page.getByRole('navigation', { name: 'Snapshot settings' });
+        await expect(tabs.locator('[aria-current=page]')).toHaveAttribute('href', path);
+      }
       if (path.endsWith('attributes')) await expect(page.getByRole('textbox', { name: 'Option 1' })).toBeVisible();
       if (path.endsWith('snapshot')) {
         const driver = page.locator('input[name=driver]').first();

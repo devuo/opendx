@@ -589,8 +589,14 @@ func TestCSATItemsFrozenBeforeSelectionAreNotAsked(t *testing.T) {
 	h := apptest.New(t, apptest.WithDatabase(path), apptest.WithoutSeed())
 	c := h.Client()
 	c.LoginAs(viewer.SlackUserID)
-	if res := c.Get("/results/1/csat"); res.Status != http.StatusOK || !strings.Contains(res.Body, "This Snapshot has no CSAT items") {
-		t.Errorf("closed Snapshot lists CSAT items it never asked: %d %s", res.Status, res.Body)
+	empty := c.Get("/results/1/csat")
+	for _, want := range []string{`This Snapshot has no CSAT items.</h2>`, `id="results-snapshot"`, `aria-describedby="csat-unavailable"`, `aria-disabled="true"`, `href="/results/1/summary">View Summary</a>`} {
+		if empty.Status != http.StatusOK || !strings.Contains(empty.Body, want) {
+			t.Errorf("empty CSAT results missing %q (status %d)", want, empty.Status)
+		}
+	}
+	if strings.Contains(empty.Body, "Download CSV") || strings.Contains(empty.Body, "CI/CD system") {
+		t.Error("closed Snapshot lists or exports CSAT items it never asked")
 	}
 	if res := c.Get("/results/1/csat/ci_cd"); res.Status != http.StatusNotFound {
 		t.Errorf("CSAT detail of an item never asked: %d", res.Status)

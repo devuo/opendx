@@ -309,3 +309,25 @@ func TestSignedOutPagesCarryTheBrandHeader(t *testing.T) {
 		}
 	}
 }
+
+func TestAccessPagesKeepBrandAndReturnAction(t *testing.T) {
+	h := apptest.New(t)
+	c := h.Client()
+	c.LoginAs(activePerson(t, false).SlackUserID)
+	for _, tc := range []struct {
+		path, href string
+		status     int
+	}{
+		{"/survey", "/", 404}, {"/survey/999", "/", 404}, {"/results/999", "/results/summary", 404}, {"/admin/people", "/", 403},
+	} {
+		res := c.Get(tc.path)
+		doc, err := html.Parse(strings.NewReader(res.Body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		main := byID(doc, "main")
+		if res.Status != tc.status || byID(doc, "brand-header") == nil || main == nil || find(main, func(n *html.Node) bool { return n.Data == "h1" }) == nil || find(main, func(n *html.Node) bool { return n.Data == "a" && attr(n, "href") == tc.href }) == nil {
+			t.Errorf("%s: expected %d with brand, heading and action to %s, got %d", tc.path, tc.status, tc.href, res.Status)
+		}
+	}
+}

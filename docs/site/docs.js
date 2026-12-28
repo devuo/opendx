@@ -63,7 +63,7 @@ for (const pre of document.querySelectorAll('pre:not(.sample)')) {
 const descriptions = [
   'Overview with published Snapshots and Experience Index trends',
   'People, Team assignments and Admin access',
-  'Snapshot settings with eligibility, send date and deadline',
+  'Snapshot settings with eligibility, schedule and lifecycle messages',
   'The first survey step asks Respondents to rate Drivers',
   'Results summary with Snapshot filters and comparisons'
 ];

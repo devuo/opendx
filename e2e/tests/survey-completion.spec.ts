@@ -14,7 +14,7 @@ async function configureAudience(page: Page, opendx: string) {
   await page.getByLabel('Option 2', { exact: true }).fill('Backend');
   await page.getByRole('button', { name: 'Save Attribute' }).click();
   await expect(page.getByRole('heading', { name: 'Role' })).toBeVisible();
-  await page.getByRole('link', { name: /Snapshot settings/ }).click();
+  await page.getByRole('navigation', { name: 'Snapshot settings' }).getByRole('link', { name: 'Snapshot', exact: true }).click();
   await page.locator('input[name=csat][value=issue_tracker]').check();
   await page.getByRole('button', { name: 'Save CSAT selection' }).click();
   await page.locator('a[href="/settings/snapshot/csat/issue_tracker/audience"]').click();

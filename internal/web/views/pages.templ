@@ -71,40 +71,31 @@ templ SlackOutbox(deliveries []slack.Delivery) {
 	}
 }
 
-templ Login(slack bool, devLogin bool, slackURL string) {
-	@brandLayout("Sign in") {
-		<h1 class="text-2xl font-semibold tracking-tight">Sign in to OpenDX</h1>
+templ Login(slack bool, devLogin bool, slackURL, destination string) {
+	@accessCard("Sign in", "lock", "Sign in to OpenDX", "Choose the Slack workspace your organization uses for OpenDX.") {
 		if slack {
-			<p class="mt-6">
-				<a href={ slackURL } class="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700">Sign in with Slack</a>
-			</p>
+			<a href={ slackURL } class={ primaryButton + " min-h-11" }>Sign in with Slack</a>
+			switch destination {
+				case "survey":
+					<p class="mt-2 text-sm text-slate-600">After sign-in, you’ll return to the survey.</p>
+				case "results":
+					<p class="mt-2 text-sm text-slate-600">After sign-in, you’ll return to Snapshot results.</p>
+			}
 		} else {
-			<p class="mt-6 text-slate-600">Sign in with Slack isn't set up for this OpenDX yet.</p>
+			<p class="text-sm text-slate-600">Sign in with Slack is unavailable. Contact an Admin for access.</p>
 		}
 		if devLogin {
-			<p class="mt-4"><a href="/dev/login" class="text-indigo-600 underline hover:text-indigo-800">Dev login</a></p>
+			<a href="/dev/login" class={ secondaryButton + " min-h-11" }>Dev login</a>
 		}
 	}
 }
 
-// Message is a page that tells the person one thing, such as why they can't
-// do what they tried.
 templ Message(title, text string) {
-	@brandLayout(title) {
-		<h1 class="text-2xl font-semibold tracking-tight">{ title }</h1>
-		<p class="mt-4 text-slate-600">{ text }</p>
-		<p class="mt-6"><a href="/" class="text-indigo-600 underline hover:text-indigo-800">Back to OpenDX</a></p>
-	}
+	@StatusPage("info", title, text, "/", "Back to OpenDX")
 }
 
-// SignInRequired is shown, with status 403, to signed-out browsers on
-// Admin-only pages.
 templ SignInRequired() {
-	@brandLayout("Sign in required") {
-		<h1 class="text-2xl font-semibold tracking-tight">Sign in required</h1>
-		<p class="mt-4 text-slate-600">Only signed-in Admins can open this page.</p>
-		<p class="mt-6"><a href="/login" class="text-indigo-600 underline hover:text-indigo-800">Sign in</a></p>
-	}
+	@StatusPage("lock", "Sign in required", "Only signed-in Admins can open this page.", "/login", "Sign in")
 }
 
 // PersonRow is a Person on the People admin page.

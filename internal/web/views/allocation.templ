@@ -10,7 +10,7 @@ templ AllocationResults(sh Shell, report results.AllocationReport) {
 	@AppShell(sh, "Allocation results") {
 		<h1 class={ pageTitle }>Results</h1>
 		if len(report.Snapshots) == 0 {
-			<p class="mt-4 text-slate-600">No published Snapshots yet.</p>
+			@noResults(sh)
 		} else {
 			@resultsTabs(report.Selection, "allocation")
 			@resultsControls(report.Selection, "/results/allocation")

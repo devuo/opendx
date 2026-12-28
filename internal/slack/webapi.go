@@ -266,3 +266,19 @@ func retryDeadline(now time.Time, header string) time.Time {
 	}
 	return now.Add(time.Minute)
 }
+
+// BotWorkspace identifies the installation before any directory or delivery work.
+func (a *WebAPI) BotWorkspace(ctx context.Context) (string, error) {
+	var auth struct {
+		apiResponse
+		TeamID string `json:"team_id"`
+		BotID  string `json:"bot_id"`
+	}
+	if err := a.call(ctx, "auth.test", nil, struct{}{}, &auth, nil); err != nil {
+		return "", fmt.Errorf("verify Slack workspace: %w", err)
+	}
+	if !workspaceID.MatchString(auth.TeamID) || !botID.MatchString(auth.BotID) {
+		return "", errors.New("Slack credentials must identify a bot in one workspace")
+	}
+	return auth.TeamID, nil
+}

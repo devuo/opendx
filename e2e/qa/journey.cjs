@@ -41,7 +41,7 @@ async function main() {
       }).toPass({ timeout: 10000 });
     }
     await button.waitFor({ timeout: live ? 90000 : 5000 });
-    await expect(inbox.getByText('[opendx QA]', { exact: false }).last()).toBeVisible();
+    await expect(inbox.getByText('[OpenDX QA]', { exact: false }).last()).toBeVisible();
     const [page] = await Promise.all([context.waitForEvent('page', { timeout: 60000 }), button.click()]);
     if (live) console.error(stage + ' · button opened');
     await login(page, i, path);

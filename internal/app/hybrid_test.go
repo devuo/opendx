@@ -62,15 +62,15 @@ func (w *hybridWire) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	var msg struct{ Channel, Text string }
 	defer r.Body.Close()
-	if json.NewDecoder(r.Body).Decode(&msg) != nil || !strings.HasPrefix(msg.Text, "[opendx QA] ") || !strings.HasPrefix(msg.Channel, "D") {
+	if json.NewDecoder(r.Body).Decode(&msg) != nil || !strings.HasPrefix(msg.Text, "[OpenDX QA] ") || !strings.HasPrefix(msg.Channel, "D") {
 		return nil, errors.New("unexpected QA payload")
 	}
 	var kind, text string
 	switch {
 	case strings.Contains(msg.Text, "<"+w.base+"/survey/1|"):
-		kind, text = "invite", "[opendx QA] Test survey invitation. Automated exercise only. No action needed."
+		kind, text = "invite", "[OpenDX QA] Test survey invitation. Automated exercise only. No action needed."
 	case strings.Contains(msg.Text, "<"+w.base+"/results/1|"):
-		kind, text = "results", "[opendx QA] Test survey results published. Automated exercise only. No action needed."
+		kind, text = "results", "[OpenDX QA] Test survey results published. Automated exercise only. No action needed."
 	default:
 		return nil, errors.New("unexpected QA link")
 	}
@@ -107,7 +107,7 @@ func TestHybridSandboxLocal(t *testing.T) {
 		t.Fatal("expected 6 local DMs")
 	}
 	for _, m := range messages {
-		if !slices.Contains(ids, m.Recipient) || m.ButtonURL != "" || strings.Contains(m.Text, "http") || !strings.HasPrefix(m.Text, "[opendx QA] Test survey") {
+		if !slices.Contains(ids, m.Recipient) || m.ButtonURL != "" || strings.Contains(m.Text, "http") || !strings.HasPrefix(m.Text, "[OpenDX QA] Test survey") {
 			t.Fatal("unexpected recipient, link or content")
 		}
 	}

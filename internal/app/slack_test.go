@@ -154,7 +154,7 @@ func TestSlackOutboxAvailability(t *testing.T) {
 	t.Run("with bot token", func(t *testing.T) {
 		h := apptest.New(t, apptest.WithConfig(func(c *app.Config) {
 			c.DevLogin = false
-			c.SlackBotToken = "test-token"
+			c.SlackBotToken = "xoxb-fake-bot-token"
 		}))
 		if res := h.Client().Get("/dev/slack-outbox"); res.Status != http.StatusNotFound {
 			t.Fatalf("outbox with bot token = %d", res.Status)
@@ -164,7 +164,7 @@ func TestSlackOutboxAvailability(t *testing.T) {
 		h := apptest.New(t, apptest.WithConfig(func(c *app.Config) {
 			c.DevLogin = false
 			c.FlyAppName = "opendx-test"
-			c.SlackBotToken = "test-token"
+			c.SlackBotToken = "xoxb-fake-bot-token"
 			c.SlackClientID = "123.456"
 			c.SlackClientSecret = "test-secret"
 		}))

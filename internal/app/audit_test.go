@@ -265,14 +265,14 @@ func TestAuditLogDescribesAppliedTeamImportAndSlackSync(t *testing.T) {
 	}
 	for _, want := range []string{
 		`Created Team "Runtime"`, `Team "Runtime" parent="Product"`, `Team "Runtime" lead=` + p.SlackUserID,
-		"Person " + p.SlackUserID + ` Team="Runtime"`, `Attribute "Location"="Lisbon"`,
+		"Person " + p.SlackUserID + ` Team="Runtime"`, `Attribute "Location" changed`,
 	} {
 		if !strings.Contains(entry.details, want) {
 			t.Errorf("CSV audit entry missing %q in %q", want, entry.details)
 		}
 	}
-	if strings.Contains(entry.details, "Rejected") || strings.Contains(entry.details, "London") {
-		t.Errorf("CSV audit entry includes a skipped row: %q", entry.details)
+	if strings.Contains(entry.details, "Lisbon") || strings.Contains(entry.details, "Rejected") || strings.Contains(entry.details, "London") {
+		t.Errorf("CSV audit entry retained an Attribute value or skipped row: %q", entry.details)
 	}
 
 	s := connectMCPAdmin(t, h, activePerson(t, true))
@@ -285,20 +285,47 @@ func TestAuditLogDescribesAppliedTeamImportAndSlackSync(t *testing.T) {
 	h.Slack.SetPeople([]slack.Person{newPerson})
 	mustCall(t, s, "sync_people", nil, nil)
 	wantBySource := map[string]string{
-		"Web":     "Created Person UAUDIT (Robin Silva)",
-		"via MCP": `Updated Person UAUDIT (Robin Santos): name="Robin Santos"`,
+		"Web":     "Created Person UAUDIT",
+		"via MCP": `Updated Person UAUDIT: name changed`,
 	}
 	for _, entry := range auditLog(t, a) {
 		if entry.action != "Sync People from Slack" {
 			continue
 		}
 		want := wantBySource[entry.source]
-		if want == "" || !strings.Contains(entry.details, want) {
+		if strings.Contains(entry.details, "Robin") || want == "" || !strings.Contains(entry.details, want) {
 			t.Errorf("unexpected Slack sync audit entry: %+v", entry)
 		}
 		delete(wantBySource, entry.source)
 	}
 	if len(wantBySource) > 0 {
 		t.Errorf("missing Slack sync audit entries: %v", wantBySource)
+	}
+}
+
+func TestAuditMinimizesAdministrativeInputs(t *testing.T) {
+	h := apptest.New(t)
+	c := admin(t, h)
+	m := connectMCPAdmin(t, h, activePerson(t, true))
+	id := seed.People[1].SlackUserID
+	if res := c.PostForm("/admin/people/"+id+"/attributes", url.Values{"key": {"Office"}, "value": {"private-web"}, "other": {"private-extra"}}); res.Status != http.StatusSeeOther {
+		t.Fatal(res.Status)
+	}
+	mustCall(t, m, "set_attribute", map[string]any{"slack_user_id": id, "key": "Office", "value": "private-mcp"}, nil)
+	if res := c.PostForm("/settings/snapshot/messages", url.Values{"begins": {"private-kickoff"}, "closes": {"private-close"}}); res.Status != http.StatusSeeOther {
+		t.Fatal(res.Status)
+	}
+	mustCall(t, m, "set_lifecycle_messages", map[string]any{"begins": "private-mcp-kickoff", "closes": "private-mcp-close"}, nil)
+	rows := auditLog(t, c)
+	if len(rows) != 4 {
+		t.Fatalf("expected four changes, got %d", len(rows))
+	}
+	for _, row := range rows {
+		if strings.Contains(row.details, "private-") || strings.Contains(row.target, "private-") {
+			t.Errorf("sensitive content retained for %s", row.action)
+		}
+		if row.action == "Set Attribute" && !strings.Contains(row.details, "Office") {
+			t.Errorf("missing Attribute key for %s", row.source)
+		}
 	}
 }

@@ -479,7 +479,7 @@ func TeamsPage(sh Shell, tree []*people.Team, rows TeamTree) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					var templ_7745c5c3_Var21 = []any{fieldInput}
+					var templ_7745c5c3_Var21 = []any{fieldInput + " min-w-0 max-w-full"}
 					templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var21...)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
@@ -581,7 +581,7 @@ func TeamsPage(sh Shell, tree []*people.Team, rows TeamTree) templ.Component {
 					}()
 				}
 				ctx = templ.InitializeContext(ctx)
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "<div class=\"space-y-2 text-sm text-slate-600\"><p>Use the columns <code>email, team, parent_team, is_lead</code>. Extra columns are HR Attributes. Blank values remove those Attributes for the Person.</p><p>Leave email blank for a Team-only row, team blank to unassign a Person, or parent_team blank for a top-level Team. Set is_lead to true to appoint the Person, false to clear them as lead of that Team, or leave it blank to keep the current lead. Use <code>lead_only</code> to appoint a Team lead without changing their Team membership.</p><p>The export includes every Team and People with a unique Slack email.</p></div><div class=\"mt-4 flex flex-wrap items-end gap-3\"><form method=\"post\" action=\"/admin/teams/import\" enctype=\"multipart/form-data\" class=\"flex flex-wrap items-end gap-2\"><label class=\"grid gap-1 text-sm font-medium text-slate-700\">CSV file ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "<div class=\"space-y-2 text-sm text-slate-600\"><p>Use the columns <code>email, team, parent_team, is_lead</code>. Extra columns are HR Attributes. Blank values remove those Attributes for the Person.</p><p>Leave email blank for a Team-only row, team blank to unassign a Person, or parent_team blank for a top-level Team. Set is_lead to true to appoint the Person, false to clear them as lead of that Team, or leave it blank to keep the current lead. Use <code>lead_only</code> to appoint a Team lead without changing their Team membership.</p><p>The export includes every Team and People with a unique Slack email.</p></div><div class=\"mt-4 flex flex-wrap items-end gap-3\"><form method=\"post\" action=\"/admin/teams/import\" enctype=\"multipart/form-data\" class=\"flex min-w-0 max-w-full flex-wrap items-end gap-2\"><label class=\"grid min-w-0 max-w-full gap-1 text-sm font-medium text-slate-700\">CSV file ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -593,7 +593,7 @@ func TeamsPage(sh Shell, tree []*people.Team, rows TeamTree) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					var templ_7745c5c3_Var26 = []any{fieldInput}
+					var templ_7745c5c3_Var26 = []any{fieldInput + " min-w-0 w-full max-w-full"}
 					templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var26...)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err

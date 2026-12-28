@@ -1,6 +1,6 @@
-# opendx
+# OpenDX
 
-Self-hosted developer experience surveys for one Slack workspace. Each survey is a **Snapshot**. opendx sends invitations and reminders by Slack DM, collects Responses in the browser and publishes aggregate results when the Snapshot closes.
+Self-hosted developer experience surveys for one Slack workspace. Each survey is a **Snapshot**. OpenDX sends invitations and reminders by Slack DM, collects Responses in the browser and publishes aggregate results when the Snapshot closes.
 
 [Known limitations](#known-limitations) · [Installation](#installation) · [Configuration](#configuration) · [Deployment](#deployment) · [Usage](#usage) · [Local development](#local-development) · [Contributing](#contributing)
 
@@ -46,16 +46,17 @@ OPENDX_BOOTSTRAP_ADMIN_EMAIL=
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `OPENDX_DATABASE` | `/data/opendx.db` | Path of the SQLite database. |
-| `OPENDX_ADDR` | `:8080` | Address of the web app. |
-| `OPENDX_METRICS_ADDR` | `:9091` | Address of the Prometheus metrics endpoint. |
-| `OPENDX_SESSION_SECRET` | random per start | Signs session cookies and MCP access tokens. Required (32+ characters) on Fly. |
+| `OPENDX_ADDR` | `127.0.0.1:8080` (Fly `:8080`) | Address of the web app. |
+| `OPENDX_METRICS_ADDR` | `127.0.0.1:9091` (Fly `:9091`) | Address of the Prometheus metrics endpoint. |
+| `OPENDX_SESSION_SECRET` | random in development | Signs session cookies and MCP access tokens. Required in production (32+ characters). |
 | `OPENDX_SLACK_TEST_WORKSPACE`, `OPENDX_SLACK_TEST_USERS` | unset | Paired workspace and roster restrictions. See the [isolated Slack rehearsal](docs/slack-sandbox.md). |
-| `SLACK_BOT_TOKEN` | unset | Enables the Slack Web API. People sync hourly. The bot needs `users:read` and `users:read.email` for sync and `im:write`, `chat:write` and `chat:write.customize` for direct messages. |
-| `OPENDX_BASE_URL` | `https://$FLY_APP_NAME.fly.dev` on Fly, otherwise derived from `OPENDX_ADDR` | opendx's public URL. The Slack redirect URL is this plus `/auth/slack/callback`, and it is the OAuth issuer for MCP clients. |
-| `OPENDX_SLACK_CLIENT_ID` | none | Slack app Client ID for Sign in with Slack. Sign in with Slack is off until it and the secret are set. |
+| `SLACK_BOT_TOKEN` | unset | Enables the Slack Web API. OpenDX verifies the bot workspace at startup and requires sign-ins from that workspace. People sync on restart and hourly. The bot needs `users:read` and `users:read.email` for sync and `im:write`, `chat:write` and `chat:write.customize` for direct messages. |
+| `OPENDX_BASE_URL` | `https://$FLY_APP_NAME.fly.dev` on Fly, required for standalone production | Public HTTPS origin without a trailing slash. The Slack redirect URL is this plus `/auth/slack/callback`, and it is the OAuth issuer for MCP clients. |
+| `OPENDX_SLACK_CLIENT_ID` | none | Slack app Client ID for Sign in with Slack. Required in production. |
 | `OPENDX_SLACK_CLIENT_SECRET` | none | Slack app Client Secret. |
-| `OPENDX_BOOTSTRAP_ADMIN_EMAIL` | unset | The Slack email of the first Admin. That Person becomes Admin on their first Sign in with Slack, or during People sync if there is no Admin yet. |
-| `OPENDX_DEV_LOGIN` | off | `1` lets anyone sign in as any Person. opendx refuses to start with it when `FLY_APP_NAME` is set. |
+| `OPENDX_BOOTSTRAP_ADMIN_EMAIL` | unset | Email of the first Admin. Bootstrap is disabled once any Admin exists, even a deactivated one. |
+| `OPENDX_RECOVERY_ADMIN_ID` | unset | Temporary Slack member ID for [Admin recovery](docs/recovery.md#recover-admin-access). |
+| `OPENDX_DEV_LOGIN` | off | `1` lets anyone sign in as any Person. Requires a loopback web listener and no Slack credentials. Disabled on Fly. |
 
 ## Deployment
 
@@ -93,6 +94,8 @@ Confirm that exactly one Machine is running.
 
 Open the app and **Sign in with Slack** using the bootstrap email. Confirm you can open **People**.
 
+**Upgrading an existing database** — Back up first and verify the bot token belongs to the original workspace. The first production start binds the database to the verified Slack workspace. Later starts reject mismatched workspaces and require Slack access at startup. Existing users must sign in again and MCP clients must obtain new consent.
+
 Migrations run at startup. Expect brief downtime during upgrades. Review [backup and recovery](docs/recovery.md) before upgrading and [metrics, alerts and Grafana](docs/operations.md) for monitoring. Logs go to stdout as JSON. Prometheus scrapes `/metrics` on port 9091.
 
 ## Usage
@@ -100,7 +103,7 @@ Migrations run at startup. Expect brief downtime during upgrades. Review [backup
 ### Schedule a Snapshot
 
 1. **People** — Sync Slack and assign Teams. At least three active People must have a Team.
-2. **Snapshot settings** — Review the questions, preview the survey and save the schedule. If eligibility falls below three before opening, the Draft pauses. Fix the assignments and save the schedule again to resume.
+2. **Snapshot settings** — Review the questions, preview the survey and choose a Monday on or after today (UTC). Reschedule any Draft that missed its entire window. If eligibility falls below three before opening, the Draft pauses. Fix the assignments and save the schedule again to resume.
 3. **Slack** — Respondents follow their DM link, sign in and complete the survey in the browser. Sign-in returns them to the linked Snapshot.
 4. **Close** — The last Response closes the Snapshot automatically at 100% Participation. An Admin can [close earlier](docs/adr/0004-earliest-close.md) at 90% Participation or from midnight UTC on the Saturday after the Monday send date. The deadline alone does not close it.
 
@@ -122,9 +125,9 @@ For example, 15 favorable ratings out of 16 applicable ratings give a CI pipelin
 
 ### Anonymity
 
-- **Anyone with database access can see individual answers.** opendx enforces [anonymity in the application](docs/adr/0002-app-level-anonymity.md). Restrict access to SQLite and its backups.
+- **Anyone with database access can see individual answers.** OpenDX enforces [anonymity in the application](docs/adr/0002-app-level-anonymity.md). Restrict access to SQLite and its backups.
 - Web results, CSV exports and MCP hide aggregates with fewer than three applicable Responses, even for Admins. A Team with three Responses can still have a hidden Driver score if one rating is inapplicable.
-- **Comments identify their authors.** Global Comments are visible to everyone with results access. Limited Comments are visible only to the author’s Team and its direct parent. A named CSAT Comment can reveal a self-reported Attribute when that Attribute determines eligibility. opendx asks for confirmation before saving it.
+- **Comments identify their authors.** Global Comments are visible to everyone with results access. Limited Comments are visible to current members of the author’s Team at Snapshot opening and its current direct parent. A named CSAT Comment can reveal a self-reported Attribute when that Attribute determines eligibility. OpenDX asks for confirmation before saving it.
 
 ### Connect an MCP client
 
@@ -133,7 +136,7 @@ Add `<OPENDX_BASE_URL>/mcp` as a Streamable HTTP server. The client discovers th
 - **Read access** — Any active Person can list closed Snapshots, compare results, inspect trends and read visible Comments. Start with `list_snapshots`, then `get_overview` or `get_driver_results`. The same privacy rules apply as in the web app.
 - **Admin access** — Reconnect and explicitly approve Admin access to manage People, Teams, Attributes, questions, schedules and Notifications. Both `delete_team` and `close_snapshot` require `confirm: true`. Admin changes from the web app and MCP appear in `/admin/audit`.
 
-Tokens expire after 24 hours. Deactivating a Person in opendx revokes access. Rotating `OPENDX_SESSION_SECRET` signs out all clients.
+Tokens expire after 24 hours. Deactivating a Person in OpenDX revokes access. Rotating `OPENDX_SESSION_SECRET` signs out all clients.
 
 ## Local development
 

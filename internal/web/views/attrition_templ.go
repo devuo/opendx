@@ -80,7 +80,7 @@ func Attrition(sh Shell, report people.AttritionReport, months int, grouping str
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, ">Organization</p><h1 class=\"mt-1 text-2xl font-semibold tracking-tight\">Attrition</h1><p class=\"mt-2 text-sm text-slate-600\">Slack deactivations by Team, grouped by the date opendx recorded them (UTC).</p><form method=\"get\" action=\"/organization/attrition\" class=\"mt-6 flex flex-wrap items-end gap-4\"><label class=\"text-sm font-medium\">Period <select name=\"months\" class=\"mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm\"><option value=\"3\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, ">Organization</p><h1 class=\"mt-1 text-2xl font-semibold tracking-tight\">Attrition</h1><p class=\"mt-2 text-sm text-slate-600\">Slack deactivations by Team, grouped by the date OpenDX recorded them (UTC).</p><form method=\"get\" action=\"/organization/attrition\" class=\"mt-6 flex flex-wrap items-end gap-4\"><label class=\"text-sm font-medium\">Period <select name=\"months\" class=\"mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm\"><option value=\"3\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -312,7 +312,7 @@ func Attrition(sh Shell, report people.AttritionReport, months int, grouping str
 					var templ_7745c5c3_Var13 string
 					templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.JoinStringErrs(period)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `attrition.templ`, Line: 45, Col: 32}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `attrition.templ`, Line: 45, Col: 33}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var13))
 					if templ_7745c5c3_Err != nil {
@@ -335,7 +335,7 @@ func Attrition(sh Shell, report people.AttritionReport, months int, grouping str
 					var templ_7745c5c3_Var14 string
 					templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(team.Name)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `attrition.templ`, Line: 52, Col: 35}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `attrition.templ`, Line: 52, Col: 36}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 					if templ_7745c5c3_Err != nil {
@@ -353,7 +353,7 @@ func Attrition(sh Shell, report people.AttritionReport, months int, grouping str
 						var templ_7745c5c3_Var15 string
 						templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(count))
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `attrition.templ`, Line: 54, Col: 34}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `attrition.templ`, Line: 54, Col: 35}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var15))
 						if templ_7745c5c3_Err != nil {

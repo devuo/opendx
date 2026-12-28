@@ -77,7 +77,7 @@ test('offline Chromium opens three cards and three simulated Slack tabs', {
     assert.equal(contexts.length, 3);
     for (const [index, context] of contexts.entries()) {
       const pages = context.pages();
-      assert.equal(await pages.at(-2).title(), 'OPENDX' + (index + 1) + ' · qa-offline · opendx QA');
+      assert.equal(await pages.at(-2).title(), 'OPENDX' + (index + 1) + ' · qa-offline · OpenDX QA');
       assert.equal(pages.at(-1).url(), workspace);
       assert.equal(await pages.at(-1).title(), 'Offline');
       await pages.at(-1).evaluate((i) => localStorage.setItem('test-profile', String(i)), index);

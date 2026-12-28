@@ -53,6 +53,9 @@ func TestOperationsQueriesMatchExporter(t *testing.T) {
 	scheduleAndOpen(t, h, a)
 	waitForPageMetrics(t, h, fmt.Sprintf(`opendx_latest_invitations{status="confirmed"} %d`, countPeopleInTeams()))
 	metrics := h.GetMetrics().Body
+	if !strings.Contains(metrics, "\nopendx_directory_sync_age_seconds 0\n") {
+		t.Fatal("offline mode has no external directory to refresh")
+	}
 	read := func(path string) []byte {
 		t.Helper()
 		data, err := os.ReadFile("../../docs/" + path)

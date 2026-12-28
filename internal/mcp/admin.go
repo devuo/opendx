@@ -75,13 +75,13 @@ func addChange[In any](server *sdk.Server, t tools, c adminChange[In]) {
 		if c.target != nil {
 			target = c.target(in)
 		}
-		details, err := json.Marshal(in)
+		details, err := auditDetails(in)
 		if err != nil {
 			return nil, Done{}, err
 		}
 		entry := audit.Change{
 			Actor:  audit.Actor{SlackUserID: admin.SlackUserID, Name: admin.Name},
-			Source: audit.MCP, Action: c.action, Target: target, Details: string(details),
+			Source: audit.MCP, Action: c.action, Target: target, Details: details,
 		}
 		var message string
 		run := func(ctx context.Context) error {
@@ -106,16 +106,49 @@ func addChange[In any](server *sdk.Server, t tools, c adminChange[In]) {
 	})
 }
 
+// Only record the fields needed to identify a change. New tool inputs
+// default to no details, and never implicitly log a new field.
+func auditDetails(input any) (string, error) {
+	var fields map[string]any
+	switch in := input.(type) {
+	case SetAdminInput:
+		fields = map[string]any{"admin": in.Admin}
+	case CreateTeamInput:
+		fields = map[string]any{"name": in.Name, "parent_team_id": in.ParentTeamID}
+	case RenameTeamInput:
+		fields = map[string]any{"name": in.Name}
+	case MoveTeamInput:
+		fields = map[string]any{"parent_team_id": in.ParentTeamID}
+	case SetTeamLeadInput:
+		fields = map[string]any{"slack_user_id": in.SlackUserID}
+	case AssignTeamInput:
+		fields = map[string]any{"team_id": in.TeamID}
+	case SetAttributeInput:
+		fields = map[string]any{"key": in.Key}
+	case SelectInput:
+		fields = map[string]any{"keys": in.Keys}
+	case ScheduleSnapshotInput:
+		fields = map[string]any{"send_date": in.SendDate, "weeks": in.Weeks}
+	case ReminderSettingsInput:
+		fields = map[string]any{"frequency": in.Frequency, "delivery_time": in.DeliveryTime, "team_frequency": in.TeamFrequency}
+	default:
+		return "", nil
+	}
+	b, err := json.Marshal(fields)
+	return string(b), err
+}
+
 // addAdminRead adds an Admin tool that only reads.
-func addAdminRead[In, Out any](server *sdk.Server, t tools, tool *sdk.Tool, run func(ctx context.Context, in In) (Out, error)) {
+func addAdminRead[In, Out any](server *sdk.Server, t tools, tool *sdk.Tool, run func(ctx context.Context, admin *ent.Person, in In) (Out, error)) {
 	tool.Annotations = &sdk.ToolAnnotations{ReadOnlyHint: true}
 	tool.Description += " Admins only."
 	sdk.AddTool(server, tool, func(ctx context.Context, req *sdk.CallToolRequest, in In) (*sdk.CallToolResult, Out, error) {
 		var zero Out
-		if _, err := t.admin(ctx, req); err != nil {
+		admin, err := t.admin(ctx, req)
+		if err != nil {
 			return nil, zero, err
 		}
-		out, err := run(ctx, in)
+		out, err := run(ctx, admin, in)
 		if err != nil {
 			return nil, zero, refusal(err)
 		}
@@ -245,7 +278,7 @@ type (
 		Name string `json:"name"`
 	}
 	ScheduleSnapshotInput struct {
-		SendDate string `json:"send_date" jsonschema:"a Monday, YYYY-MM-DD"`
+		SendDate string `json:"send_date" jsonschema:"a Monday on or after today (UTC), YYYY-MM-DD"`
 		Weeks    int    `json:"weeks" jsonschema:"the response window, 1 or 2 weeks"`
 	}
 	ReminderSettingsInput struct {
@@ -317,7 +350,7 @@ func (t tools) peopleTools(server *sdk.Server) {
 		},
 	})
 	addChange(server, t, adminChange[SetAdminInput]{
-		tool:   &sdk.Tool{Name: "set_admin", Title: "Set the Admin flag", Description: "Make a Person an Admin, or remove their Admin flag. opendx always keeps one Admin."},
+		tool:   &sdk.Tool{Name: "set_admin", Title: "Set the Admin flag", Description: "Make a Person an Admin, or remove their Admin flag. OpenDX always keeps one Admin."},
 		action: "Set Admin flag", target: func(in SetAdminInput) string { return personTarget(in.SlackUserID) },
 		run: func(ctx context.Context, _ *ent.Person, in SetAdminInput) (string, error) {
 			err := t.People.SetAdmin(ctx, in.SlackUserID, in.Admin)
@@ -426,7 +459,7 @@ type People struct {
 	People []PersonSummary `json:"people"`
 }
 
-func (t tools) listPeople(ctx context.Context, _ struct{}) (People, error) {
+func (t tools) listPeople(ctx context.Context, _ *ent.Person, _ struct{}) (People, error) {
 	all, err := t.People.People(ctx)
 	if err != nil {
 		return People{}, err
@@ -453,7 +486,7 @@ type Teams struct {
 	Teams []TeamSummary `json:"teams"`
 }
 
-func (t tools) listTeams(ctx context.Context, _ struct{}) (Teams, error) {
+func (t tools) listTeams(ctx context.Context, _ *ent.Person, _ struct{}) (Teams, error) {
 	tree, err := t.People.Tree(ctx)
 	if err != nil {
 		return Teams{}, err
@@ -650,7 +683,7 @@ func schedule(timing survey.SnapshotTiming) *Schedule {
 	return &Schedule{RescheduleRequired: timing.RescheduleRequired, SendDate: date(timing.SendDate), Weeks: timing.Weeks, Deadline: date(timing.Deadline)}
 }
 
-func (t tools) snapshotSettings(ctx context.Context, _ struct{}) (SnapshotSettings, error) {
+func (t tools) snapshotSettings(ctx context.Context, _ *ent.Person, _ struct{}) (SnapshotSettings, error) {
 	out := SnapshotSettings{Drivers: []Selectable{}, Workflows: []Selectable{}, CSATItems: []Selectable{}}
 	var err error
 	if out.OrganizationName, err = t.Survey.OrganizationName(ctx); err != nil {
@@ -720,7 +753,7 @@ func (t tools) snapshotSettings(ctx context.Context, _ struct{}) (SnapshotSettin
 func (t tools) lifecycleTools(server *sdk.Server) {
 	addAdminRead(server, t, &sdk.Tool{
 		Name: "get_response_rate", Title: "Get Participation",
-		Description: "Get the latest Snapshot that has opened: its state, schedule, whether it can be closed yet, and how many Respondents have responded, overall and by Team.",
+		Description: "Get the latest Snapshot that has opened: its state, schedule, whether it can be closed yet, and how many Respondents have responded, overall and by Team while open. After close, only reportable overall counts are available.",
 	}, t.responseRate)
 	addAdminRead(server, t, &sdk.Tool{
 		Name: "list_nudges", Title: "List Nudges",
@@ -734,10 +767,10 @@ func (t tools) lifecycleTools(server *sdk.Server) {
 		},
 	})
 	addChange(server, t, adminChange[ScheduleSnapshotInput]{
-		tool:   &sdk.Tool{Name: "schedule_snapshot", Title: "Schedule the next Snapshot", Description: "Set the next Snapshot's send date (a Monday) and its response window of 1 or 2 weeks. Requires at least 3 active People with a Team. Saving resumes a paused Draft."},
+		tool:   &sdk.Tool{Name: "schedule_snapshot", Title: "Schedule the next Snapshot", Description: "Set the next Snapshot's send date (a Monday on or after today in UTC) and its response window of 1 or 2 weeks. Requires at least 3 active People with a Team. Saving resumes a paused Draft."},
 		action: "Schedule Snapshot", target: func(in ScheduleSnapshotInput) string { return in.SendDate },
 		run: func(ctx context.Context, _ *ent.Person, in ScheduleSnapshotInput) (string, error) {
-			return "Snapshot scheduled.", t.Survey.ScheduleSnapshot(ctx, in.SendDate, in.Weeks)
+			return "Snapshot scheduled.", t.Survey.ScheduleSnapshot(ctx, in.SendDate, in.Weeks, t.Clock.Now())
 		},
 	})
 	addChange(server, t, adminChange[ReminderSettingsInput]{
@@ -815,19 +848,29 @@ type ResponseRateStatus struct {
 	State       string          `json:"state,omitempty" jsonschema:"Open or Closed"`
 	Schedule    *Schedule       `json:"schedule,omitempty"`
 	CanClose    bool            `json:"can_close" jsonschema:"whether close_snapshot can close it under the earliest-close rule"`
-	Responses   int             `json:"responses"`
-	Respondents int             `json:"respondents"`
+	Responses   *int            `json:"responses" jsonschema:"null when unavailable or suppressed"`
+	Respondents *int            `json:"respondents" jsonschema:"null when unavailable or suppressed"`
 	Teams       []TeamResponses `json:"teams" jsonschema:"by the Team each Respondent had when the Snapshot opened; only while it is open"`
 }
 
-func (t tools) responseRate(ctx context.Context, _ struct{}) (ResponseRateStatus, error) {
+func (t tools) responseRate(ctx context.Context, admin *ent.Person, _ struct{}) (ResponseRateStatus, error) {
 	latest, err := t.Survey.LatestSnapshot(ctx, t.Clock.Now())
 	out := ResponseRateStatus{Teams: []TeamResponses{}}
 	if err != nil || latest == nil {
 		return out, err
 	}
 	out.SnapshotID, out.State, out.Schedule, out.CanClose = latest.ID, latest.State, schedule(latest.Timing), latest.CanClose()
-	out.Responses, out.Respondents = latest.Responses.Finished, latest.Responses.Total
+	if latest.State == "Closed" {
+		report, err := t.Results.Overview(ctx, admin.ID, latest.ID, 0, "")
+		if err != nil {
+			return out, err
+		}
+		if report.ResponseRate.Known() {
+			out.Responses, out.Respondents = ptr(report.ResponseRate.Responses), ptr(report.ResponseRate.Respondents)
+		}
+		return out, nil
+	}
+	out.Responses, out.Respondents = ptr(latest.Responses.Finished), ptr(latest.Responses.Total)
 	for _, team := range latest.ByTeam {
 		out.Teams = append(out.Teams, TeamResponses{Team: team.Name, Responses: team.Finished, Respondents: team.Total})
 	}
@@ -857,7 +900,7 @@ type Nudges struct {
 	Teams    []NudgeTeam `json:"teams"`
 }
 
-func (t tools) listNudges(ctx context.Context, _ struct{}) (Nudges, error) {
+func (t tools) listNudges(ctx context.Context, _ *ent.Person, _ struct{}) (Nudges, error) {
 	out := Nudges{Nudges: []Nudge{}, Teams: []NudgeTeam{}}
 	s, err := t.Survey.NudgeSchedule(ctx)
 	if err != nil || s == nil {

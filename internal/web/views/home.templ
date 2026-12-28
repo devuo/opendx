@@ -37,11 +37,11 @@ templ overviewHeader(p HomePage) {
 		<div class="min-w-0">
 			<h1 class="text-xl font-semibold tracking-tight text-slate-900">Overview</h1>
 			if p.Admin != nil && !p.Admin.SnapshotUnavailable {
-				<p class="mt-0.5 text-sm text-slate-500">{ timelineLine(p.Admin) }</p>
+				<p class="mt-0.5 text-sm text-slate-500">{ timelineLine(p.Admin, p.Today) }</p>
 			}
 		</div>
 		if p.Admin != nil && p.OpenSurvey {
-			<a href="/survey" class={ primaryButton }>
+			<a href="/survey" title="You are also a Respondent in this Snapshot" class={ primaryButton }>
 				@icon("pencil", "size-4")
 				Take the survey
 			</a>
@@ -50,7 +50,7 @@ templ overviewHeader(p HomePage) {
 }
 
 templ attentionList(items []Attention, unavailable bool) {
-	<section class={ card } aria-labelledby="attention-heading">
+	<section class={ card + " md:min-h-64" } aria-labelledby="attention-heading">
 		<div class={ cardHead }>
 			<h2 id="attention-heading" class={ cardTitle }>Needs attention</h2>
 			if n := len(items); n > 0 {
@@ -85,7 +85,7 @@ templ attentionList(items []Attention, unavailable bool) {
 }
 
 templ activityList(items []HomeActivity, today time.Time, unavailable bool) {
-	<section class={ card } aria-labelledby="activity-heading">
+	<section class={ card + " flex flex-col max-h-96 md:min-h-64 md:max-h-none" } aria-labelledby="activity-heading">
 		<div class={ cardHead }>
 			<h2 id="activity-heading" class={ cardTitle }>Recent activity</h2>
 			<a href="/admin/audit" class={ moreLink }>Audit log <span aria-hidden="true">→</span></a>
@@ -96,7 +96,7 @@ templ activityList(items []HomeActivity, today time.Time, unavailable bool) {
 		if len(items) == 0 && !unavailable {
 			<p class="px-5 py-4 text-sm text-slate-600">Nothing has happened yet.</p>
 		} else if len(items) > 0 {
-			<ol class="divide-y divide-slate-100">
+			<ol tabindex="0" aria-labelledby="activity-heading" class="divide-y divide-slate-100 overflow-y-auto md:min-h-0 md:flex-1">
 				for _, it := range items {
 					<li class="flex gap-3 px-5 py-3 text-sm">
 						<time class="w-14 shrink-0 pt-px text-xs tabular-nums text-slate-400" datetime={ it.At.UTC().Format(time.RFC3339) } title={ ShortDate(it.At) }>{ activityWhen(today, it.At) }</time>
@@ -133,12 +133,15 @@ templ activityList(items []HomeActivity, today time.Time, unavailable bool) {
 // ---------------------------------------------------------------- timeline
 templ overview(p HomePage) {
 	@overviewHeader(p)
+	if p.AdminRemoved {
+		@successNotice("Your Admin access was removed.")
+	}
 	if p.Admin == nil {
 		@memberHome(p)
 	} else {
 		@timelineCard(p)
 		@deliveryStatus(p.Admin)
-		<div class="mt-8 grid gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:items-start">
+		<div class="mt-8 grid gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
 			@attentionList(p.Admin.Attention, p.Admin.AttentionUnavailable)
 			@activityList(p.Admin.Activity, p.Today, p.Admin.ActivityUnavailable)
 		</div>
@@ -319,7 +322,6 @@ templ teamBars(a *HomeAdmin) {
 		}
 	</section>
 }
-
 
 templ statePill(label, tone string) {
 	switch tone {

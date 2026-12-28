@@ -12,7 +12,7 @@ templ SummaryResults(sh Shell, report results.OverviewReport) {
 	@AppShell(sh, "Results summary") {
 		<h1 class={ pageTitle }>Results</h1>
 		if len(report.Snapshots) == 0 {
-			<p class="mt-4 text-slate-600">No published Snapshots yet.</p>
+			@noResults(sh)
 		} else {
 			@resultsTabs(report.Selection, "summary")
 			@resultsControls(report.Selection, "/results/summary")
@@ -20,7 +20,7 @@ templ SummaryResults(sh Shell, report results.OverviewReport) {
 				<section class={ card + " p-5" }>
 					<h2 class="text-sm font-medium text-slate-600">Experience Index</h2>
 					if report.ExperienceIndex == nil {
-						<p class="mt-1 text-slate-600">Hidden</p>
+						@hiddenMetric()
 					} else {
 						<p class="mr-2 mt-1 inline-block text-3xl font-semibold tabular-nums">{ indexValue(report.ExperienceIndex) }</p>
 						if report.IndexChange != nil {
@@ -35,7 +35,7 @@ templ SummaryResults(sh Shell, report results.OverviewReport) {
 							<p class="mt-1 text-slate-600">N/A</p>
 							<p class="mt-1 text-sm text-slate-600">This filter depends on an answer, so Respondents who didn't answer can't be counted.</p>
 						case report.ResponseRate.Hidden:
-							<p class="mt-1 text-slate-600">Hidden</p>
+							@hiddenMetric()
 						default:
 							<p class="mr-2 mt-1 inline-block text-3xl font-semibold tabular-nums">{ participationValue(report.ResponseRate) }</p>
 							if report.ParticipationChange != nil {
@@ -47,7 +47,7 @@ templ SummaryResults(sh Shell, report results.OverviewReport) {
 				<section class={ card + " p-5" }>
 					<h2 class="text-sm font-medium text-slate-600">Top voted Drivers</h2>
 					if report.TopVotesHidden {
-						<p class="mt-1 text-slate-600">Hidden</p>
+						@hiddenMetric()
 					} else if len(report.TopVotes) == 0 {
 						<p class="mt-1 text-slate-600">No ranked Votes.</p>
 					} else {
@@ -80,7 +80,7 @@ templ outcomeCard(outcome results.Outcome) {
 	<section class={ card + " p-5" }>
 		<h2 class="text-sm font-medium text-slate-600">{ outcome.Name }</h2>
 		if outcome.Score == nil {
-			<p class="mt-1 text-slate-600">Hidden</p>
+			@hiddenMetric()
 		} else {
 			<p class="mt-1 text-3xl font-semibold tabular-nums">{ percent(outcome.Score.Value) }</p>
 			<p class="mt-1 text-sm text-slate-600">
@@ -118,15 +118,15 @@ const (
 )
 
 type trendMark struct {
-	X, Y  float64
-	Title string
+	X, Y   float64
+	Title  string
 	Change *movement
 }
 
 // trendMarks places each visible point. Hidden points keep their slot on the
 // x axis but are not drawn.
 func trendMarks(name string, points []results.TrendPoint, ceiling float64, lowerIsBetter bool) ([]trendMark, string) {
-	line := make([]*marker,len(points))
+	line := make([]*marker, len(points))
 	var marks []trendMark
 	for i, point := range points {
 		if point.Value == nil {
@@ -144,7 +144,7 @@ func trendMarks(name string, points []results.TrendPoint, ceiling float64, lower
 			change.Label = strings.Replace(change.Label, "the comparison Snapshot", ShortDate(prior.Snapshot.SendDate), 1)
 			mark.Change = &change
 		}
-		line[i] = &marker{X:x,Y:y}
+		line[i] = &marker{X: x, Y: y}
 		marks = append(marks, mark)
 	}
 	return marks, polyline(line)
@@ -196,7 +196,7 @@ templ TrendLine(name string, points []results.TrendPoint, ceiling float64, lower
 		for _, mark := range marks {
 			<g class="group">
 				<circle cx={ svgNumber(mark.X) } cy={ svgNumber(mark.Y) } r="3" fill="currentColor" class="focus-visible:stroke-indigo-950 focus-visible:stroke-2" tabindex="0" role="img" aria-label={ trendMarkLabel(mark) }></circle>
-				<foreignObject x={ svgNumber(min(max(mark.X - 75, 0), trendWidth - 150)) } y={ svgNumber(mark.Y - 54) } width="150" height="51" class="pointer-events-none invisible overflow-visible group-hover:visible group-focus-within:visible" aria-hidden="true">
+				<foreignObject x={ svgNumber(min(max(mark.X-75, 0), trendWidth-150)) } y={ svgNumber(mark.Y - 54) } width="150" height="51" class="pointer-events-none invisible overflow-visible group-hover:visible group-focus-within:visible" aria-hidden="true">
 					<div class="inline-flex flex-col items-start gap-0.5 whitespace-nowrap rounded-md bg-white px-2 py-1 text-[11px] leading-tight text-slate-700 shadow ring-1 ring-slate-200">
 						{ mark.Title }
 						if mark.Change != nil {

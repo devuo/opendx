@@ -301,8 +301,8 @@ func TestSignedOutPagesCarryTheBrandHeader(t *testing.T) {
 			continue
 		}
 		home := find(header, func(n *html.Node) bool { return n.Data == "a" && attr(n, "href") == "/" })
-		if home == nil || !strings.Contains(text(home), "opendx") {
-			t.Errorf("%s page's brand header doesn't link to opendx", name)
+		if home == nil || !strings.Contains(text(home), "OpenDX") {
+			t.Errorf("%s page's brand header doesn't link to OpenDX", name)
 		}
 		if byID(doc, "app-sidebar") != nil || byID(doc, "app-drawer") != nil {
 			t.Errorf("%s page has the app shell's navigation", name)

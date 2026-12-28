@@ -19,6 +19,7 @@ import (
 
 	"github.com/devuo/opendx/internal/apptest"
 	"github.com/devuo/opendx/internal/seed"
+	"github.com/devuo/opendx/internal/slack"
 )
 
 type mcpSnapshots struct {
@@ -998,5 +999,33 @@ func TestOAuthCancelledSlackSignInReturnsAccessDenied(t *testing.T) {
 	res := h.Client().SignInWithSlack(who)
 	if res.Status != http.StatusForbidden || !strings.Contains(res.Body, "Sign-in cancelled") {
 		t.Errorf("cancelled web sign-in: %d %s", res.Status, res.Body)
+	}
+}
+
+func TestOAuthPendingGrantsEndAtDeactivation(t *testing.T) {
+	h := apptest.New(t)
+	who := activePerson(t, false)
+	cfg := registerOAuthClient(t, h, "client", apptest.MCPRedirectURL)
+	verifier := oauth2.GenerateVerifier()
+	authorize := cfg.AuthCodeURL("pending", oauth2.S256ChallengeOption(verifier))
+	page, _, err := h.Client().OpenAuthorization(authorize, slackIdentity(who))
+	if err != nil || page == nil {
+		t.Fatalf("open consent: %v", err)
+	}
+	redirect, err := h.Client().Authorize(authorize, slackIdentity(who))
+	if err != nil || redirect.Query().Get("code") == "" {
+		t.Fatalf("authorize: %v", err)
+	}
+	deactivateInSlack(t, h, who)
+	h.Slack.SetPeople([]slack.Person{{ID: who.SlackUserID, Name: who.Name, Email: who.Email}})
+	if res := admin(t, h).PostForm("/admin/people/sync", nil); res.Status != http.StatusSeeOther {
+		t.Fatal(res.Status)
+	}
+	refused, err := h.Client().AnswerConsent(page, "approve")
+	if err != nil || refused.Query().Get("error") != "access_denied" {
+		t.Fatalf("prior consent page still works: %v", err)
+	}
+	if _, err := cfg.Exchange(context.Background(), redirect.Query().Get("code"), oauth2.VerifierOption(verifier)); err == nil || !strings.Contains(err.Error(), "invalid_grant") {
+		t.Fatalf("prior authorization code exchange: %v", err)
 	}
 }

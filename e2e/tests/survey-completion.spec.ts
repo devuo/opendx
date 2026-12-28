@@ -32,7 +32,7 @@ test('resume a survey, confirm a named CSAT Comment and correct Allocation total
   await expect(console.locator('[data-fixture]')).toHaveText('kickoff');
   const admin = await browser.newContext({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
   try {
-    const opendx = await console.getByRole('link', { name: 'Open opendx' }).getAttribute('href');
+    const opendx = await console.getByRole('link', { name: 'Open OpenDX' }).getAttribute('href');
     await configureAudience(await admin.newPage(), opendx!);
   } finally {
     await admin.close();
@@ -98,7 +98,7 @@ test('resume a survey, confirm a named CSAT Comment and correct Allocation total
   }
   await expect(page.getByText('Your Response was recorded.')).toBeVisible();
   await capture('done');
-  await page.getByRole('link', { name: 'Go to opendx' }).tap();
+  await page.getByRole('link', { name: 'Go to OpenDX' }).tap();
   await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
   await expect(page.locator('a[href="/survey"]')).toHaveCount(0);
   const receipt = await openDelivered(context, 'U0000002', 'Take survey');

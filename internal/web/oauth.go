@@ -130,7 +130,7 @@ func oauthError(w http.ResponseWriter, status int, code, description string) {
 func (s *server) protectedResourceMetadata(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"resource":                 s.mcpURL(),
-		"resource_name":            "opendx",
+		"resource_name":            "OpenDX",
 		"authorization_servers":    []string{s.BaseURL},
 		"bearer_methods_supported": []string{"header"},
 	})
@@ -316,6 +316,7 @@ type pendingAuthorization struct {
 // consent is a pending authorization after the Person signed in with Slack,
 // waiting for them to approve or deny it.
 type consent struct {
+	Activation string `json:"v"`
 	pendingAuthorization
 	SlackUserID  string `json:"u"`
 	AdminOffered bool   `json:"m,omitempty"`
@@ -329,7 +330,7 @@ func (s *server) authorize(w http.ResponseWriter, r *http.Request) {
 	client, ok := s.client(q.Get("client_id"))
 	if !ok {
 		s.renderStatus(w, r, http.StatusBadRequest, views.Message("Unknown MCP client",
-			"This MCP client isn't registered with opendx. Remove opendx from the client and add it again."))
+			"This MCP client isn't registered with OpenDX. Remove OpenDX from the client and add it again."))
 		return
 	}
 	redirectURI := q.Get("redirect_uri")
@@ -338,7 +339,7 @@ func (s *server) authorize(w http.ResponseWriter, r *http.Request) {
 	}
 	if !redirectAllowed(client.RedirectURIs, redirectURI) {
 		s.renderStatus(w, r, http.StatusBadRequest, views.Message("Wrong redirect URI",
-			"This MCP client asked opendx to send you somewhere it didn't register."))
+			"This MCP client asked OpenDX to send you somewhere it didn't register."))
 		return
 	}
 	state := q.Get("state")
@@ -417,10 +418,10 @@ func (s *server) askConsent(w http.ResponseWriter, r *http.Request, pending stri
 	var p pendingAuthorization
 	if !s.sessions.openJSON(kindPending, pending, &p) {
 		s.renderStatus(w, r, http.StatusBadRequest, views.Message("Authorization failed",
-			"opendx couldn't finish connecting your MCP client. Please try again from the client."))
+			"OpenDX couldn't finish connecting your MCP client. Please try again from the client."))
 		return
 	}
-	value := s.sessions.sealJSON(kindConsent, s.Clock.Now().Add(consentLifetime), consent{pendingAuthorization: p, SlackUserID: person.SlackUserID, AdminOffered: person.Admin})
+	value := s.sessions.sealJSON(kindConsent, s.Clock.Now().Add(consentLifetime), consent{Activation: activation(person), pendingAuthorization: p, SlackUserID: person.SlackUserID, AdminOffered: person.Admin})
 	destination := p.RedirectURI
 	if u, err := url.Parse(p.RedirectURI); err == nil && u.Host != "" {
 		destination = u.Scheme + "://" + u.Host
@@ -479,15 +480,15 @@ func (s *server) answerConsent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	person, err := s.People.Active(r.Context(), c.SlackUserID)
-	if errors.Is(err, people.ErrNotAPerson) || errors.Is(err, people.ErrDeactivated) {
+	if errors.Is(err, people.ErrNotAPerson) || errors.Is(err, people.ErrDeactivated) || (err == nil && activation(person) != c.Activation) {
 		s.Logger.InfoContext(r.Context(), "MCP client authorization failed", "client_name", c.ClientName, "error", "access_denied")
 		s.redirectToClient(w, r, c.RedirectURI, c.State, url.Values{"error": {"access_denied"},
-			"error_description": {"The Person isn't an active Person in this opendx organization."}})
+			"error_description": {"The Person isn't an active Person in this OpenDX organization."}})
 		return
 	}
 	if err != nil {
 		s.Logger.ErrorContext(r.Context(), "checking the Person failed", "error", err)
-		s.redirectToClient(w, r, c.RedirectURI, c.State, url.Values{"error": {"server_error"}, "error_description": {"opendx couldn't check the Person."}})
+		s.redirectToClient(w, r, c.RedirectURI, c.State, url.Values{"error": {"server_error"}, "error_description": {"OpenDX couldn't check the Person."}})
 		return
 	}
 	adminAccess := decision == "approve_admin"
@@ -498,7 +499,7 @@ func (s *server) answerConsent(w http.ResponseWriter, r *http.Request) {
 	}
 	code := s.sessions.sealJSON(kindOAuthCode, s.Clock.Now().Add(oauthCodeLifetime), authorizationCode{
 		ClientHash: c.ClientHash, RedirectURI: c.RedirectURI, CodeChallenge: c.CodeChallenge,
-		SlackUserID: c.SlackUserID, AdminAccess: adminAccess, Nonce: rand.Text(), Instance: s.instance,
+		Activation: c.Activation, SlackUserID: c.SlackUserID, AdminAccess: adminAccess, Nonce: rand.Text(), Instance: s.instance,
 	})
 	s.Logger.InfoContext(r.Context(), "authorized MCP client", "slack_user_id", c.SlackUserID, "client_name", c.ClientName)
 	s.redirectToClient(w, r, c.RedirectURI, c.State, url.Values{"code": {code}})
@@ -506,6 +507,7 @@ func (s *server) answerConsent(w http.ResponseWriter, r *http.Request) {
 
 // authorizationCode is what an authorization code carries.
 type authorizationCode struct {
+	Activation    string `json:"v"`
 	ClientHash    string `json:"c"`
 	RedirectURI   string `json:"r"`
 	CodeChallenge string `json:"p"`
@@ -547,6 +549,7 @@ func (c *redeemedCodes) redeem(nonce string, exp, now time.Time) bool {
 }
 
 type accessToken struct {
+	Activation  string `json:"v"`
 	SlackUserID string `json:"u"`
 	Resource    string `json:"a"`
 	AdminAccess bool   `json:"m,omitempty"`
@@ -596,17 +599,17 @@ func (s *server) token(w http.ResponseWriter, r *http.Request) {
 		invalid()
 		return
 	}
-	_, err := s.People.Active(r.Context(), code.SlackUserID)
-	if errors.Is(err, people.ErrNotAPerson) || errors.Is(err, people.ErrDeactivated) {
+	person, err := s.People.Active(r.Context(), code.SlackUserID)
+	if errors.Is(err, people.ErrNotAPerson) || errors.Is(err, people.ErrDeactivated) || (err == nil && activation(person) != code.Activation) {
 		invalid()
 		return
 	}
 	if err != nil {
-		oauthError(w, http.StatusInternalServerError, "server_error", "opendx couldn't check the Person.")
+		oauthError(w, http.StatusInternalServerError, "server_error", "OpenDX couldn't check the Person.")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"access_token": s.sessions.sealJSON(kindAccessToken, now.Add(accessTokenLifetime), accessToken{SlackUserID: code.SlackUserID, Resource: s.mcpURL(), AdminAccess: code.AdminAccess}),
+		"access_token": s.sessions.sealJSON(kindAccessToken, now.Add(accessTokenLifetime), accessToken{Activation: code.Activation, SlackUserID: code.SlackUserID, Resource: s.mcpURL(), AdminAccess: code.AdminAccess}),
 		"token_type":   "Bearer",
 		"expires_in":   int(accessTokenLifetime.Seconds()),
 	})
@@ -620,7 +623,7 @@ func (s *server) authenticateMCP(ctx context.Context, token string) (mcp.Caller,
 		return mcp.Caller{}, fmt.Errorf("%w: unknown or expired access token", mcp.ErrInvalidToken)
 	}
 	p, err := s.People.Active(ctx, t.SlackUserID)
-	if errors.Is(err, people.ErrNotAPerson) || errors.Is(err, people.ErrDeactivated) {
+	if errors.Is(err, people.ErrNotAPerson) || errors.Is(err, people.ErrDeactivated) || (err == nil && activation(p) != t.Activation) {
 		return mcp.Caller{}, fmt.Errorf("%w: the Person can't sign in", mcp.ErrInvalidToken)
 	}
 	if err != nil {

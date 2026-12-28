@@ -50,7 +50,11 @@ func (s *server) resultsError(w http.ResponseWriter, r *http.Request, err error)
 	case errors.Is(err, results.ErrSignInRequired):
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 	case errors.Is(err, results.ErrNotPublished):
-		http.NotFound(w, r)
+		if r.URL.Query().Get("format") != "" || strings.HasSuffix(r.URL.Path, ".csv") {
+			http.NotFound(w, r)
+		} else {
+			s.renderStatus(w, r, http.StatusNotFound, views.StatusPage("chart", "Results unavailable", "Only published Snapshots have results. Check the latest available Snapshot.", "/results/summary", "View published results"))
+		}
 	case errors.Is(err, results.ErrInvalidFilter):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	default:
@@ -270,6 +274,12 @@ func (s *server) workflowsResults(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, views.WorkflowsResults(s.shell(r, p, views.SectionResults), report))
 }
 
+func detailOrigin(r *http.Request) views.DetailOrigin {
+	query := r.URL.Query()
+	comparison, _ := strconv.Atoi(query.Get("return_compare"))
+	return views.DetailOrigin{Filter: query.Get("return_filter"), Comparison: comparison}
+}
+
 func (s *server) workflowDetail(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	p := s.currentPerson(r)
@@ -307,5 +317,5 @@ func (s *server) workflowDetail(w http.ResponseWriter, r *http.Request) {
 		s.writeCSV(w, r, views.WorkflowBreakdownsCSV(detail))
 		return
 	}
-	s.render(w, r, views.WorkflowDetail(s.shell(r, p, views.SectionResults), detail, tab))
+	s.render(w, r, views.WorkflowDetail(s.shell(r, p, views.SectionResults), detail, tab, detailOrigin(r)))
 }

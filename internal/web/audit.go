@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -60,7 +59,7 @@ func (s *server) auditChange(w http.ResponseWriter, r *http.Request, admin *ent.
 		if rec.status >= http.StatusBadRequest {
 			return errChangeRefused
 		}
-		entry.Details = formDetails(r)
+		entry.Details = formDetails(action, r)
 		return nil
 	})
 	if err != nil && !errors.Is(err, errChangeRefused) {
@@ -102,23 +101,37 @@ func expandTarget(target string, r *http.Request) string {
 	}
 }
 
-// formDetails lists the submitted form values, sorted by name. The list view
-// toggle isn't part of a change, and uploaded files aren't included.
-func formDetails(r *http.Request) string {
-	form := r.PostForm
-	if r.MultipartForm != nil {
-		form = r.MultipartForm.Value
-	}
-	names := make([]string, 0, len(form))
-	for name := range form {
-		if name != "view" {
-			names = append(names, name)
+// Keep only change metadata. In particular, never persist HR values,
+// message content, question text or unrecognized form fields in the log.
+var auditFields = map[string][]string{
+	"Create Team":              {"name", "parent_id"},
+	"Rename Team":              {"name"},
+	"Move Team":                {"parent_id"},
+	"Set Team lead":            {"slack_user_id"},
+	"Assign Team":              {"team_id"},
+	"Set Admin flag":           {"admin"},
+	"Set Attribute":            {"key"},
+	"Select Drivers":           {"driver"},
+	"Select Workflows":         {"workflow"},
+	"Select CSAT items":        {"csat"},
+	"Schedule Snapshot":        {"send_date", "weeks"},
+	"Update reminder settings": {"frequency", "delivery_time", "team_frequency"},
+	"Schedule Nudge":           {"day"},
+}
+
+func formDetails(action string, r *http.Request) string {
+	var parts []string
+	for _, name := range auditFields[action] {
+		values := r.PostForm[name]
+		if len(values) == 0 {
+			continue
 		}
-	}
-	slices.Sort(names)
-	parts := make([]string, 0, len(names))
-	for _, name := range names {
-		parts = append(parts, name+"="+strings.Join(form[name], ", "))
+		switch action {
+		case "Select Drivers", "Select Workflows", "Select CSAT items":
+			parts = append(parts, name+"="+strings.Join(values, ", "))
+		default:
+			parts = append(parts, name+"="+values[0])
+		}
 	}
 	return strings.Join(parts, "; ")
 }

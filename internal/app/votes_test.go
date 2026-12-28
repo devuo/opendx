@@ -151,7 +151,7 @@ func TestPublishedVotesAndCommentVisibility(t *testing.T) {
 
 	closePath := snapshotClosePath(t, a)
 	path := "/results/" + strings.TrimSuffix(strings.TrimPrefix(closePath, snapshotSettings+"/"), "/close")
-	if res := a.Get(path); res.Status != http.StatusNotFound {
+	if res := a.Get(path); res.Status != http.StatusNotFound || !strings.Contains(res.Body, "Results unavailable") {
 		t.Fatalf("Open Snapshot results: %d %s", res.Status, res.Body)
 	}
 	h.Clock.Set(time.Date(2027, 1, 16, 0, 0, 0, 0, time.UTC))
@@ -159,6 +159,9 @@ func TestPublishedVotesAndCommentVisibility(t *testing.T) {
 		t.Fatalf("close Snapshot: %d %s", res.Status, res.Body)
 	}
 
+	if page := a.Get(path); !strings.Contains(page.Body, `aria-disabled="true"`) || !strings.Contains(page.Body, "No CSAT items") {
+		t.Error("a Snapshot without CSAT should explain why the tab is disabled")
+	}
 	for _, viewer := range []struct {
 		index   int
 		limited bool
@@ -174,13 +177,23 @@ func TestPublishedVotesAndCommentVisibility(t *testing.T) {
 		if res.Status != http.StatusOK {
 			t.Fatalf("published results: %d %s", res.Status, res.Body)
 		}
-		for _, want := range []string{"Vote rank", "Comments", "100.0%", "Global documentation feedback", "&lt;b&gt;Global focus feedback&lt;/b&gt;", seed.People[2].Name} {
+		if strings.Contains(res.Body, "documentation feedback") || strings.Contains(res.Body, "focus feedback") || strings.Contains(res.Body, "driver-comments") {
+			t.Errorf("viewer %d: named Comments leaked into the Drivers table", viewer.index)
+		}
+		c := login(viewer.index)
+		docs := c.Get(path + "/drivers/documentation/comments")
+		focus := c.Get(path + "/drivers/focus_time/comments")
+		if !strings.Contains(docs.Body, "Global documentation feedback") || !strings.Contains(docs.Body, seed.People[2].Name) ||
+			strings.Contains(docs.Body, "Limited documentation feedback") != viewer.limited {
+			t.Errorf("viewer %d has incorrect detail Comment visibility", viewer.index)
+		}
+		if !strings.Contains(focus.Body, "&lt;b&gt;Global focus feedback&lt;/b&gt;") || !strings.Contains(focus.Body, seed.People[1].Name) {
+			t.Errorf("viewer %d missing escaped named Comment on Driver detail", viewer.index)
+		}
+		for _, want := range []string{"Vote rank", "Comments", "100.0%"} {
 			if !strings.Contains(res.Body, want) {
 				t.Errorf("viewer %d missing %q", viewer.index, want)
 			}
-		}
-		if strings.Contains(res.Body, "Limited documentation feedback") != viewer.limited {
-			t.Errorf("viewer %d has incorrect Limited Comment visibility", viewer.index)
 		}
 		for driver, cells := range map[string]string{"Documentation": "3,1," + viewer.count, "Focus time": "3,2,2"} {
 			row := regexp.MustCompile(`<tr>\s*<th[^>]*>\s*<a [^>]*>` + driver + `\b.*?</tr>`).FindString(res.Body)
@@ -193,31 +206,15 @@ func TestPublishedVotesAndCommentVisibility(t *testing.T) {
 				t.Errorf("viewer %d: unexpected %s result row %s", viewer.index, driver, row)
 			}
 		}
-		comment := regexp.MustCompile(`<article[^>]*>.*?</article>`).FindAllString(res.Body, -1)
-		found := false
-		for _, item := range comment {
-			if strings.Contains(item, "Global focus feedback") && strings.Contains(item, seed.People[1].Name) {
-				found = true
-			}
-		}
-		if !found {
-			t.Errorf("viewer %d cannot see the author alongside the Global Comment", viewer.index)
-		}
 	}
-
 	// The vote columns must stay Snapshot-wide too. A changing count could
 	// identify a named author when only one person voted for a Driver.
-	panel := regexp.MustCompile(`<aside[^>]* aria-labelledby="driver-comments">.*?</aside>`)
 	for _, index := range []int{0, 7} {
 		c := login(index)
-		baseline := panel.FindString(c.Get(path).Body)
-		if baseline == "" {
-			t.Fatalf("viewer %d: missing Comments panel", index)
-		}
 		for _, filter := range []string{"team%3A3", "team%3A4"} {
 			res := c.Get(path + "?filter=" + filter)
-			if res.Status != http.StatusOK || panel.FindString(res.Body) != baseline {
-				t.Errorf("viewer %d: filter %s changed the named Comments panel (status %d)", index, filter, res.Status)
+			if res.Status != http.StatusOK || strings.Contains(res.Body, "documentation feedback") || strings.Contains(res.Body, "focus feedback") || strings.Contains(res.Body, "driver-comments") {
+				t.Errorf("viewer %d: filter %s returned named Comments (status %d)", index, filter, res.Status)
 			}
 			table := regexp.MustCompile(`<tbody[^>]*>.*?</tbody>`).FindString(res.Body)
 			cells := regexp.MustCompile(`<td[^>]*>([0-9]+)</td>`).FindAllStringSubmatch(table, -1)

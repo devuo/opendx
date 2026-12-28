@@ -122,7 +122,7 @@ var funcs = template.FuncMap{
 
 const layout = `{{define "top"}}<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>opendx simulator</title>
+<title>OpenDX simulator</title>
 <style>
 :root{--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--bg:#fff;--panel:#f6f8fa;--accent:#0969da;--warn:#9a6700}
 @media (prefers-color-scheme: dark){:root{--fg:#e6edf3;--muted:#9198a1;--line:#3d444d;--bg:#0d1117;--panel:#151b23;--accent:#4493f8;--warn:#d29922}}
@@ -135,8 +135,8 @@ table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{border-top:1px s
 pre{white-space:pre-wrap;word-break:break-word;margin:0;font-size:.85rem}
 .dm{border-top:1px solid var(--line);padding:.5rem 0}.dm:first-child{border-top:0}
 </style></head><body>
-<h1>opendx release simulator</h1>
-<nav><a href="/">Scenario</a><a href="/requests">Slack requests</a><a href="{{.URL}}" target="_blank">Open opendx</a><a href="{{.SignOutOfSlack}}">Sign out of the fake Slack</a></nav>
+<h1>OpenDX release simulator</h1>
+<nav><a href="/">Scenario</a><a href="/requests">Slack requests</a><a href="{{.URL}}" target="_blank">Open OpenDX</a><a href="{{.SignOutOfSlack}}">Sign out of the fake Slack</a></nav>
 <p class="muted">Clock: <strong data-clock>{{when .Now}}</strong> · Fixture: <strong data-fixture>{{.Fixture}}</strong>{{if .Snapshot}} · Snapshot: <strong data-snapshot>{{.Snapshot}}</strong>{{end}}
 {{if .RateLimited}} · <span class="warn" data-rate-limit>The fake Slack will answer the next {{.RateLimited}} chat.postMessage with HTTP 429</span>{{end}}</p>
 <div>
@@ -151,7 +151,7 @@ var home = template.Must(template.Must(template.New("home").Funcs(funcs).Parse(l
 <h2>Fixture</h2>
 <form method="post" action="/reset"><select name="fixture" aria-label="Fixture">{{range .Fixtures}}<option value="{{.Name}}"{{if eq .Name $.Fixture}} selected{{end}}>{{.Name}}</option>{{end}}</select>
 <button type="submit">Reset scenario</button></form>
-<form method="post" action="/restart"><button type="submit">Restart opendx</button></form>
+<form method="post" action="/restart"><button type="submit">Restart OpenDX</button></form>
 <ul class="muted">{{range .Fixtures}}<li><strong>{{.Name}}</strong>: {{.Description}}</li>{{end}}</ul>
 </section>
 <section>
@@ -161,7 +161,7 @@ var home = template.Must(template.Must(template.New("home").Funcs(funcs).Parse(l
 <section>
 <h2>Slack rate limits</h2>
 <form method="post" action="/rate-limit"><label>Answer the next <input type="number" name="count" min="0" value="1" style="width:4rem"> chat.postMessage requests with HTTP 429</label> <button type="submit">Rate limit</button></form>
-<p class="muted">opendx leaves a rate-limited Notification pending and retries it on the next scheduler tick: advance a minute to see the retry under <a href="/requests">Slack requests</a>.</p>
+<p class="muted">OpenDX leaves a rate-limited Notification pending and retries it on the next scheduler tick: advance a minute to see the retry under <a href="/requests">Slack requests</a>.</p>
 </section>
 <section>
 <h2>Delivered Slack DMs ({{len .NewestMessages}})</h2>

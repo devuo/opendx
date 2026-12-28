@@ -88,7 +88,7 @@ test('kickoff, sign-in, survey completion and published results', async ({ page:
   });
 
   await test.step('restarting opendx keeps the scenario', async () => {
-    await console.getByRole('button', { name: 'Restart opendx' }).click();
+    await console.getByRole('button', { name: 'Restart OpenDX' }).click();
     await expect(console.locator('[data-clock]')).toHaveText('Mon 2027-01-11 00:01 UTC');
     await expect(console.locator('[data-snapshot]')).toHaveText('Open');
     await expect(console.locator('[data-dm]')).toHaveCount(respondentCount);
@@ -133,7 +133,7 @@ test('kickoff, sign-in, survey completion and published results', async ({ page:
       await expect(close).toBeFocused();
       await tab.clock.resume();
 
-      const firstLink = drawer.getByRole('link', { name: /^opendx/ });
+      const firstLink = drawer.getByRole('link', { name: /^OpenDX/ });
       const signOut = drawer.getByRole('button', { name: 'Sign out' });
       await tab.keyboard.press('Shift+Tab');
       await expect(firstLink).toBeFocused();
@@ -171,7 +171,17 @@ test('kickoff, sign-in, survey completion and published results', async ({ page:
     const progress = tab.getByRole('progressbar', { name: 'Overall Participation' });
     await expect(progress).toBeVisible();
     await expect(progress).toHaveAttribute('aria-valuetext', '3 of 18');
-    await tab.getByRole('button', { name: 'Close Snapshot' }).click();
+    const closeSnapshot = tab.getByRole('button', { name: 'Close Snapshot' });
+    await closeSnapshot.click();
+    const confirmation = tab.getByRole('dialog', { name: 'Close this Snapshot?' });
+    await expect(confirmation).toContainText('15 of 18 Responses outstanding');
+    await expect(confirmation).toContainText('Slack notifications');
+    await confirmation.getByRole('button', { name: 'Cancel' }).click();
+    await expect(confirmation).toBeHidden();
+    await tab.reload();
+    await expect(progress).toHaveAttribute('aria-valuetext', '3 of 18');
+    await closeSnapshot.press('Enter');
+    await confirmation.getByRole('button', { name: 'Close and publish' }).click();
     await expect(tab).toHaveURL(new URL('/', tab.url()).toString());
     await expect(tab.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
     await expect(tab.getByText(/^The Snapshot of 11 Jan closed on 16 Jan/)).toBeVisible();

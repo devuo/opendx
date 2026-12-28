@@ -5,16 +5,19 @@ import (
 	"time"
 
 	"github.com/devuo/opendx/internal/ent"
+	"github.com/devuo/opendx/internal/ent/schema"
 	"github.com/devuo/opendx/internal/survey"
 )
 
 type NudgesPage struct {
-	Shell Shell
-	Schedule *survey.NudgeSchedule
-	Senders []*ent.Person
-	DeliveryTime string
-	FirstDay string
- Saved string
+	Shell                       Shell
+	Schedule                    *survey.NudgeSchedule
+	Senders                     []*ent.Person
+	DeliveryTime                string
+	FirstDay                    string
+	Saved                       string
+	Error, Day, Sender, Message string
+	Overrides                   []schema.NudgeOverride
 }
 
 const nudgeInputClass = "mt-1 block w-full rounded-md border border-slate-300 px-3 py-1.5"
@@ -42,12 +45,15 @@ templ Nudges(p NudgesPage) {
 		<a href="/settings/snapshot" class={ linkClass }>← Snapshot settings</a>
 		<h1 class="mt-2 text-2xl font-semibold tracking-tight">Nudges</h1>
 		switch p.Saved {
-		case "scheduled":
-			@successNotice("Nudge scheduled.")
-		case "cancelled":
-			@successNotice("Nudge cancelled.")
+			case "scheduled":
+				@successNotice("Nudge scheduled.")
+			case "cancelled":
+				@successNotice("Nudge cancelled.")
 		}
 		if p.Schedule == nil {
+			if p.Error != "" {
+				@formError("nudge-error", p.Error)
+			}
 			<p class="mt-2 text-sm text-slate-600">Open a Snapshot to schedule Nudges.</p>
 		} else {
 			<p class="mt-2 text-sm text-slate-600">
@@ -89,44 +95,29 @@ templ Nudges(p NudgesPage) {
 			}
 			<section class="mt-6 rounded-lg border border-slate-200 bg-white p-5">
 				<h2 class="text-lg font-semibold">Schedule a Nudge</h2>
+				if p.Error != "" {
+					@formError("nudge-error", p.Error)
+				}
 				<form method="post" action="/settings/snapshot/nudges" class="mt-3 space-y-4 text-sm" x-data="{ rules: [], next: 0 }">
 					<div class="grid gap-3 sm:grid-cols-2">
-						<label>Delivery date
-							<input type="date" name="day" required min={ p.FirstDay } class={ nudgeInputClass }/>
+						<label>
+							Delivery date (future weekday)
+							<input type="date" name="day" value={ p.Day } required min={ p.FirstDay } class={ nudgeInputClass }/>
 						</label>
-						@nudgeSender("Default sender", "sender", p.Senders)
+						@nudgeSender("Default sender", "sender", p.Senders, p.Sender)
 					</div>
-					<label class="block">Default message
-						<textarea name="message" rows="3" required class={ nudgeInputClass }></textarea>
+					<label class="block">
+						Default message
+						<textarea name="message" rows="3" required class={ nudgeInputClass }>{ p.Message }</textarea>
 					</label>
 					<div class="space-y-3">
 						<h3 class="font-medium">Team and Attribute overrides</h3>
 						<p class="text-slate-600">Choose a Team or enter an HR Attribute name and value for each override. The first matching override applies.</p>
+						for _, draft := range p.Overrides {
+							@nudgeOverride(p, draft, true)
+						}
 						<template x-for="rule in rules" :key="rule">
-							<fieldset class="space-y-3 rounded-md border border-slate-200 p-3">
-								<legend class="sr-only">Nudge override</legend>
-								<div class="grid gap-3 sm:grid-cols-3">
-									<label>Team
-										<select name="override_team" class={ nudgeInputClass }>
-											<option value="">Choose a Team</option>
-											for _, team := range p.Schedule.Teams {
-												<option value={ strconv.Itoa(team.ID) }>{ team.Name }</option>
-											}
-										</select>
-									</label>
-									<label>Attribute name
-										<input name="override_key" class={ nudgeInputClass }/>
-									</label>
-									<label>Attribute value
-										<input name="override_value" class={ nudgeInputClass }/>
-									</label>
-								</div>
-								@nudgeSender("Override sender", "override_sender", p.Senders)
-								<label class="block">Override message
-									<textarea name="override_message" rows="3" required class={ nudgeInputClass }></textarea>
-								</label>
-								<button type="button" class={ linkClass } @click="rules = rules.filter(id => id !== rule)">Remove override</button>
-							</fieldset>
+							@nudgeOverride(p, schema.NudgeOverride{}, false)
 						</template>
 						<button type="button" class={ linkClass } @click="rules.push(next++)">Add override</button>
 					</div>
@@ -137,15 +128,55 @@ templ Nudges(p NudgesPage) {
 	}
 }
 
-templ nudgeSender(label, name string, senders []*ent.Person) {
-	<label class="block">{ label }
+templ nudgeSender(label, name string, senders []*ent.Person, selected string) {
+	<label class="block">
+		{ label }
 		<select name={ name } required class={ nudgeInputClass }>
 			<option value="">Choose a sender</option>
 			for _, sender := range senders {
 				if !sender.Deactivated {
-					<option value={ sender.SlackUserID }>{ sender.Name }</option>
+					<option value={ sender.SlackUserID } selected?={ sender.SlackUserID == selected }>{ sender.Name }</option>
 				}
 			}
 		</select>
 	</label>
+}
+
+templ nudgeOverride(p NudgesPage, draft schema.NudgeOverride, retained bool) {
+	<fieldset class="min-w-0 space-y-3 rounded-md border border-slate-200 p-3">
+		<legend class="sr-only">Nudge override</legend>
+		<div class="grid gap-3 sm:grid-cols-3">
+			<label>
+				Team
+				<select name="override_team" class={ nudgeInputClass }>
+					<option value="">Choose a Team</option>
+					for _, team := range p.Schedule.Teams {
+						<option value={ strconv.Itoa(team.ID) } selected?={ team.ID == draft.TeamID }>{ team.Name }</option>
+					}
+				</select>
+			</label>
+			<label>
+				Attribute name
+				<input name="override_key" value={ draft.Key } class={ nudgeInputClass }/>
+			</label>
+			<label>
+				Attribute value
+				<input name="override_value" value={ draft.Value } class={ nudgeInputClass }/>
+			</label>
+		</div>
+		@nudgeSender("Override sender", "override_sender", p.Senders, draft.Sender)
+		<label class="block">
+			Override message
+			<textarea name="override_message" rows="3" required class={ nudgeInputClass }>{ draft.Message }</textarea>
+		</label>
+		<button
+			type="button"
+			class={ linkClass }
+			if retained {
+				@click="$el.closest('fieldset').remove()"
+			} else {
+				@click="rules = rules.filter(id => id !== rule)"
+			}
+		>Remove override</button>
+	</fieldset>
 }

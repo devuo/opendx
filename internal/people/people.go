@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/devuo/opendx/internal/audit"
 	"github.com/devuo/opendx/internal/clock"
 	"github.com/devuo/opendx/internal/db"
 	"github.com/devuo/opendx/internal/ent"
@@ -36,17 +37,18 @@ type Service struct {
 	clock clock.Clock
 	// bootstrapAdminEmail is the email of the first Admin, or "".
 	bootstrapAdminEmail string
+	recoveryAdminID     string
 }
 
 // New returns a Service. bootstrapAdminEmail may be empty.
-func New(client *ent.Client, c clock.Clock, bootstrapAdminEmail string) *Service {
-	return &Service{ent: client, clock: c, bootstrapAdminEmail: strings.TrimSpace(bootstrapAdminEmail)}
+func New(client *ent.Client, c clock.Clock, bootstrapAdminEmail, recoveryAdminID string) *Service {
+	return &Service{ent: client, clock: c, bootstrapAdminEmail: strings.TrimSpace(bootstrapAdminEmail), recoveryAdminID: recoveryAdminID}
 }
 
 // SignIn records a sign-in with Slack and returns the Person who signed in.
 // People are matched by Slack user ID. A Slack account that isn't a Person is
 // refused, except the bootstrap Admin, who is added. The bootstrap Admin
-// becomes Admin on their first sign-in, if Slack has verified their email.
+// can initialize the organization only before any Admin has been appointed.
 func (s *Service) SignIn(ctx context.Context, id Identity) (*ent.Person, error) {
 	if id.SlackUserID == "" {
 		return nil, ErrNotAPerson
@@ -56,7 +58,16 @@ func (s *Service) SignIn(ctx context.Context, id Identity) (*ent.Person, error) 
 	now := s.clock.Now()
 
 	var signedIn *ent.Person
-	err := s.tx(ctx, func(tx *ent.Tx) error {
+	err := db.InTx(ctx, s.ent, func(ctx context.Context, tx *ent.Tx) error {
+		var initialized bool
+		if isBootstrap || id.SlackUserID == s.recoveryAdminID {
+			var err error
+			initialized, err = tx.Person.Query().Where(person.Admin(true)).Exist(ctx)
+			if err != nil {
+				return err
+			}
+			isBootstrap = isBootstrap && !initialized
+		}
 		p, err := tx.Person.Query().Where(person.SlackUserID(id.SlackUserID)).Only(ctx)
 		switch {
 		case ent.IsNotFound(err):
@@ -78,7 +89,23 @@ func (s *Service) SignIn(ctx context.Context, id Identity) (*ent.Person, error) 
 			return ErrDeactivated
 		}
 		upd := p.Update().SetSignedInAt(now)
-		if isBootstrap && p.SignedInAt == nil {
+		// Recovery is explicit and narrower than bootstrap. Only an enrolled,
+		// verified account can recover an installation with no active Admins.
+		if initialized && id.SlackUserID == s.recoveryAdminID && id.EmailVerified && strings.TrimSpace(id.Email) != "" && strings.EqualFold(p.Email, id.Email) {
+			active, err := tx.Person.Query().Where(person.Admin(true), person.Deactivated(false)).Exist(ctx)
+			if err != nil {
+				return err
+			}
+			if !active {
+				change := audit.Change{Actor: audit.Actor{SlackUserID: p.SlackUserID, Name: p.Name}, Source: audit.Web, Action: "Recover Admin", Target: "Person " + p.SlackUserID}
+				return audit.New(s.ent, s.clock).Apply(ctx, change, func(ctx context.Context, _ *audit.Change) error {
+					var err error
+					signedIn, err = upd.SetAdmin(true).Save(ctx)
+					return err
+				})
+			}
+		}
+		if isBootstrap {
 			upd.SetAdmin(true)
 		}
 		signedIn, err = upd.Save(ctx)

@@ -130,10 +130,10 @@ func TestSurveyIsAFocusedPageThatLeadsToOverview(t *testing.T) {
 		t.Fatal(err)
 	}
 	link := find(byID(doc, "main"), func(n *html.Node) bool {
-		return n.Data == "a" && strings.TrimSpace(text(n)) == "Go to opendx"
+		return n.Data == "a" && strings.TrimSpace(text(n)) == "Go to OpenDX"
 	})
 	if link == nil || attr(link, "href") != "/" {
-		t.Errorf("finished survey has no \"Go to opendx\" link to Overview")
+		t.Errorf("finished survey has no \"Go to OpenDX\" link to Overview")
 	}
 	if links := homeLinks(t, done); len(links) > 0 {
 		t.Errorf("finished survey still links Home: %v", links)

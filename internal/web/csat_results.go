@@ -73,5 +73,5 @@ func (s *server) csatDetail(w http.ResponseWriter, r *http.Request) {
 		s.writeCSV(w, r, views.CSATBreakdownsCSV(detail))
 		return
 	}
-	s.render(w, r, views.CSATDetail(s.shell(r, p, views.SectionResults), detail, tab))
+	s.render(w, r, views.CSATDetail(s.shell(r, p, views.SectionResults), detail, tab, detailOrigin(r)))
 }

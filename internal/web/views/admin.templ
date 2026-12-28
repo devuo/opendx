@@ -66,7 +66,7 @@ templ TeamsPage(sh Shell, tree []*people.Team, rows TeamTree) {
 					<label class="sr-only" for="new-team-name">Name</label>
 					<input id="new-team-name" name="name" required placeholder="Name" class={ fieldInput }/>
 					<label class="sr-only" for="new-team-parent">Parent Team</label>
-					<select id="new-team-parent" name="parent_id" class={ fieldInput }>
+					<select id="new-team-parent" name="parent_id" class={ fieldInput + " min-w-0 max-w-full" }>
 						@teamOptions(people.Flatten(tree), nil, "Top level")
 					</select>
 					<button type="submit" class={ primaryButton }>Add Team</button>
@@ -80,10 +80,10 @@ templ TeamsPage(sh Shell, tree []*people.Team, rows TeamTree) {
 				<p>The export includes every Team and People with a unique Slack email.</p>
 			</div>
 			<div class="mt-4 flex flex-wrap items-end gap-3">
-				<form method="post" action="/admin/teams/import" enctype="multipart/form-data" class="flex flex-wrap items-end gap-2">
-					<label class="grid gap-1 text-sm font-medium text-slate-700">
+				<form method="post" action="/admin/teams/import" enctype="multipart/form-data" class="flex min-w-0 max-w-full flex-wrap items-end gap-2">
+					<label class="grid min-w-0 max-w-full gap-1 text-sm font-medium text-slate-700">
 						CSV file
-						<input type="file" name="csv" accept=".csv,text/csv" required class={ fieldInput }/>
+						<input type="file" name="csv" accept=".csv,text/csv" required class={ fieldInput + " min-w-0 w-full max-w-full" }/>
 					</label>
 					<button type="submit" class={ primaryButton }>Import Team CSV</button>
 				</form>

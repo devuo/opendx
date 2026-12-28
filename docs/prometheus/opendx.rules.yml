@@ -30,3 +30,10 @@ groups:
           severity: warning
         annotations:
           summary: Inspect opendx server errors and database health.
+      - alert: OpenDXDirectoryStale
+        expr: max by (app) (opendx_directory_sync_age_seconds{job="opendx"}) > 3900
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Check Slack directory sync. Snapshot opening waits for a successful refresh.

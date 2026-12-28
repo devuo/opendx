@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/devuo/opendx/internal/app"
 	"github.com/devuo/opendx/internal/apptest"
@@ -179,33 +180,68 @@ func TestBootstrapAdminBecomesAdminOnFirstSignIn(t *testing.T) {
 	}
 }
 
-func TestBootstrapAdminMakesExistingPersonAdminOnFirstSignIn(t *testing.T) {
+func TestBootstrapAdminStopsWhenAnAdminExists(t *testing.T) {
 	who := activePerson(t, false)
 	h := apptest.New(t, withBootstrapAdmin(who.Email))
 	c := h.Client()
-	c.SignInWithSlack(slackIdentity(who))
-	if res := c.Get("/admin/people"); res.Status != http.StatusOK {
-		t.Fatalf("bootstrap Admin can't open People admin: status %d", res.Status)
+	if res := c.SignInWithSlack(slackIdentity(who)); res.Status != http.StatusSeeOther || c.Get("/admin/people").Status != http.StatusForbidden {
+		t.Fatal("existing Person unexpectedly promoted")
+	}
+	other := slackIdentity(who)
+	other.UserID = "UOTHER"
+	if res := h.Client().SignInWithSlack(other); res.Status != http.StatusForbidden {
+		t.Fatal("unexpected second bootstrap identity")
+	}
+	h.Slack.SetPeople([]slack.Person{{ID: who.SlackUserID, Name: who.Name, Email: who.Email}})
+	if res := admin(t, h).PostForm("/admin/people/sync", nil); res.Status != http.StatusSeeOther || c.Get("/admin/people").Status != http.StatusForbidden {
+		t.Fatal("sync granted a second bootstrap")
 	}
 }
 
-func TestBootstrapAdminOnlyAppliesToFirstSignIn(t *testing.T) {
+func TestLastActiveAdminRecovery(t *testing.T) {
+	who := activePerson(t, false)
+	h := apptest.New(t, withBootstrapAdmin(who.Email), apptest.WithConfig(func(c *app.Config) { c.RecoveryAdminID = who.SlackUserID }))
+	c := h.Client()
+	if res := c.SignInWithSlack(slackIdentity(who)); res.Status != http.StatusSeeOther || c.Get("/admin/people").Status != http.StatusForbidden {
+		t.Fatal("recovery while an active Admin exists")
+	}
+	// An hourly sync sees the last Admin leave and the replacement remains
+	// enrolled. Neither bootstrap nor recovery may grant Admin at sync time.
+	old := activePerson(t, true)
+	h.Slack.SetPeople([]slack.Person{
+		{ID: old.SlackUserID, Name: old.Name, Email: old.Email, Deactivated: true},
+		{ID: who.SlackUserID, Name: "New directory name", Email: who.Email},
+	})
+	h.Clock.Advance(time.Hour)
+	waitForPage(t, h.Client(), "/dev/login", "New directory name")
+	if c.Get("/admin/people").Status != http.StatusForbidden {
+		t.Fatal("directory sync granted recovery access")
+	}
+	bad := slackIdentity(who)
+	bad.EmailVerified = false
+	if res := c.SignInWithSlack(bad); res.Status != http.StatusSeeOther || c.Get("/admin/people").Status != http.StatusForbidden {
+		t.Fatal("recovery without verified email")
+	}
+	wrong := slackIdentity(who)
+	wrong.Email = "other@example.org"
+	if res := c.SignInWithSlack(wrong); res.Status != http.StatusSeeOther || c.Get("/admin/people").Status != http.StatusForbidden {
+		t.Fatal("recovery without matching email")
+	}
+	if res := c.SignInWithSlack(slackIdentity(who)); res.Status != http.StatusSeeOther || c.Get("/admin/people").Status != http.StatusOK {
+		t.Fatal("verified recovery failed")
+	}
+	if row, ok := findAudit(auditLog(t, c), "Recover Admin", "New directory name"); !ok || !strings.Contains(row.who, who.SlackUserID) {
+		t.Fatalf("missing recovery audit entry: %+v", row)
+	}
+}
+
+func TestLastActiveAdminLossDoesNotReopenBootstrap(t *testing.T) {
 	who := activePerson(t, false)
 	h := apptest.New(t, withBootstrapAdmin(who.Email))
-
+	deactivateInSlack(t, h, activePerson(t, true))
 	c := h.Client()
-	c.SignInWithSlack(slackIdentity(who))
-
-	// Another Admin removes the flag. Signing in again doesn't bring it back.
-	admin := h.Client()
-	admin.LoginAs(activePerson(t, true).SlackUserID)
-	if res := admin.PostForm("/admin/people/"+who.SlackUserID+"/admin", url.Values{"admin": {"false"}}); res.Status != http.StatusSeeOther {
-		t.Fatalf("remove Admin: status %d: %s", res.Status, res.Body)
-	}
-	again := h.Client()
-	again.SignInWithSlack(slackIdentity(who))
-	if res := again.Get("/admin/people"); res.Status != http.StatusForbidden {
-		t.Fatalf("second sign-in restored the Admin flag: status %d", res.Status)
+	if res := c.SignInWithSlack(slackIdentity(who)); res.Status != http.StatusSeeOther || c.Get("/admin/people").Status != http.StatusForbidden {
+		t.Fatal("bootstrap repeated after deactivation")
 	}
 }
 
@@ -460,5 +496,48 @@ func TestSlackSignInCookiesOnSelfHostedHTTPS(t *testing.T) {
 	checkCookies(callback, "opendx_slack_auth", "opendx_session", "opendx_landing")
 	if !signedInAs(t, c, who) {
 		t.Fatal("session missing after HTTPS login")
+	}
+}
+
+func TestProductionSignInMatchesBotWorkspace(t *testing.T) {
+	who := activePerson(t, false)
+	h := apptest.New(t, apptest.WithoutSeed(), apptest.WithHTTPS(), withBootstrapAdmin(who.Email), apptest.WithConfig(func(c *app.Config) { c.DevLogin = false; c.SlackBotToken = "xoxb-fake-bot-token" }))
+	for _, team := range []string{"", "TOTHER", "T0000001", "TOTHER"} {
+		id := slackIdentity(who)
+		id.TeamID = team
+		c := h.Client()
+		res := c.SignInWithSlack(id)
+		if team == "T0000001" {
+			if res.Status != http.StatusSeeOther || c.Get("/admin/people").Status != http.StatusOK {
+				t.Fatalf("expected valid bootstrap login: %d", res.Status)
+			}
+		} else if res.Status != http.StatusForbidden || signedInAs(t, c, who) {
+			t.Fatalf("accepted team %q: %d", team, res.Status)
+		}
+	}
+}
+
+func TestReactivationRequiresFreshSessionAndMCPConsent(t *testing.T) {
+	h := apptest.New(t)
+	who := activePerson(t, false)
+	a := admin(t, h)
+	for i := 0; i < 2; i++ {
+		c := h.Client()
+		c.SignInWithSlack(slackIdentity(who))
+		token, err := h.MCPAccessToken(slackIdentity(who))
+		if err != nil || !signedInAs(t, c, who) || connectWithToken(h, token) != nil {
+			t.Fatalf("fresh authorization failed: %v", err)
+		}
+		deactivateInSlack(t, h, who)
+		h.Slack.SetPeople([]slack.Person{{ID: who.SlackUserID, Name: who.Name, Email: who.Email}})
+		if res := a.PostForm("/admin/people/sync", nil); res.Status != http.StatusSeeOther {
+			t.Fatal(res.Status)
+		}
+		if signedInAs(t, c, who) {
+			t.Error("old browser session resumed after reactivation")
+		}
+		if connectWithToken(h, token) == nil {
+			t.Error("old MCP token resumed after reactivation")
+		}
 	}
 }

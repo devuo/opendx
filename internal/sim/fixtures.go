@@ -56,12 +56,12 @@ var SendDate = time.Date(2027, 1, 11, 0, 0, 0, 0, time.UTC)
 // scheduleDraft schedules the Draft Snapshot and turns on daily Respondent
 // reminders at 09:00, so the Next delivery time milestone has something to
 // deliver.
-func scheduleDraft(ctx context.Context, _ *Sim, a *app.App) error {
+func scheduleDraft(ctx context.Context, s *Sim, a *app.App) error {
 	surveys := survey.NewService(a.Ent())
 	if err := surveys.SetReminderSettings(ctx, notification.Settings{Frequency: notification.Daily, DeliveryTime: "09:00"}); err != nil {
 		return err
 	}
-	return surveys.ScheduleSnapshot(ctx, SendDate.Format(survey.SnapshotDateLayout), 1)
+	return surveys.ScheduleSnapshot(ctx, SendDate.Format(survey.SnapshotDateLayout), 1, s.clock.Now())
 }
 
 func fixture(name string) (Fixture, bool) {

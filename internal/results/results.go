@@ -387,3 +387,15 @@ func (s *Service) limitedCommentTeams(ctx context.Context, viewerTeam *int) (map
 	}
 	return allowed, nil
 }
+
+// HasCSAT checks the frozen questions, independent of answers or suppression.
+func (sel Selection) HasCSAT() bool {
+	if sel.snapshot != nil {
+		for _, q := range sel.snapshot.Questions {
+			if q.Kind == "csat" {
+				return true
+			}
+		}
+	}
+	return false
+}

@@ -1,0 +1,34 @@
+package views
+
+templ StatusPage(symbol, title, message, href, action string) {
+	@layout(title) {
+		@emptyState(symbol, title, message, href, action)
+	}
+}
+
+templ emptyState(symbol, title, message, href, action string) {
+	<section class={ card + " mt-6 flex flex-col items-center px-5 py-12 text-center" }>
+		<span class="mb-4 rounded-full bg-indigo-50 p-3 text-indigo-600">@icon(symbol, "size-6")</span>
+		<h2 class="text-lg font-semibold">{ title }</h2>
+		<p class="mb-6 mt-2 max-w-md text-sm text-slate-600">{ message }</p>
+		<a class={ secondaryButton } href={ templ.SafeURL(href) }>{ action }</a>
+	</section>
+}
+
+templ noResults(sh Shell) {
+	if sh.Viewer != nil && sh.Viewer.Admin {
+		@emptyState("chart", "No published Snapshots yet.", "Results appear here when the first Snapshot closes.", "/settings/snapshot", "Manage Snapshot")
+	} else {
+		@emptyState("chart", "No published Snapshots yet.", "Results appear here when the first Snapshot closes.", "/", "Back to Overview")
+	}
+}
+
+templ hiddenMetric() {
+	<div class="mt-1 flex items-start gap-2 text-slate-600">
+		<span>Hidden</span>
+		<details class="text-sm">
+			<summary class="mt-0.5 size-5 cursor-pointer list-none rounded-full border border-slate-400 text-center font-medium leading-4" aria-label="Why is this hidden?">i</summary>
+			<p class="mt-2">Results need at least three applicable Responses. We also hide values that could reveal a smaller group.</p>
+		</details>
+	</div>
+}

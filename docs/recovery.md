@@ -1,6 +1,6 @@
 # SQLite recovery drill
 
-Use the recovery command to take a consistent local copy and rehearse restoring it with this checkout's embedded migrations. It opens no HTTP listeners, starts no scheduler and sends no Slack messages. It needs no Slack credentials. The command never replaces the source or switches a running opendx instance to the restored database.
+Use the recovery command to take a consistent local copy and rehearse restoring it with this checkout's embedded migrations. It opens no HTTP listeners, starts no scheduler and sends no Slack messages. It needs no Slack credentials. The command never replaces the source or switches a running OpenDX instance to the restored database.
 
 ## Run a drill
 
@@ -17,7 +17,7 @@ For an existing development database, choose a **new** directory under a trusted
 ./bin/opendx-recovery -source ./data/opendx.db -out "$HOME/opendx-drill-001"
 ```
 
-To test an archived backup, use the recovered standalone backup file as `-source`. A drill against a live database tests local copying and migration. A drill against a retrieved backup also checks that the stored file can be recovered. The default production image only contains the server binary. Run this command in an appropriate maintenance environment with local access to the data. Never start another opendx Machine against a copied volume.
+To test an archived backup, use the recovered standalone backup file as `-source`. A drill against a live database tests local copying and migration. A drill against a retrieved backup also checks that the stored file can be recovered. The default production image only contains the server binary. Run this command in an appropriate maintenance environment with local access to the data. Never start another OpenDX Machine against a copied volume.
 
 - Provide an existing regular SQLite file and a writable parent directory. The tool exclusively creates the output directory with mode 0700 and the two files with mode 0600. It refuses to reuse an existing output path.
 - Budget space for two copies, temporary migration files and WAL growth. The online backup API reads a consistent view of committed pages, including committed changes in the WAL. Keep a live database and its SQLite sidecars together. Copying just the live main file may lose committed changes.
@@ -46,3 +46,11 @@ The recovery point objective (RPO) is the tolerable interval of lost writes. For
 `backup_ms` measures copying the source. `restore_ms` covers copying the backup, migration and verification. `total_ms` includes the backup checks as well. Compare the full incident timeline with the recovery time objective (RTO), including retrieval, provisioning, stopping the old writer, validating the application and controlled restart. The drill measures only the local database portion.
 
 Before a real cutover, stop the old writer and preserve its database and sidecars. Reconcile any Notification deliveries made after the backup point against delivery records before enabling Slack access. A restored scheduler could repeat messages the backup still considers pending. Start exactly one instance only after the cutover has been reviewed.
+
+## Recover Admin access
+
+If all Admins are deactivated, the bootstrap email cannot grant access again.
+
+1. Choose an active Person already in the directory. Set `OPENDX_RECOVERY_ADMIN_ID` to their Slack member ID and restart.
+2. Have them sign in with Slack. Their verified email must match their directory entry.
+3. Check **Recover Admin** in the audit log. Unset the recovery variable and restart.

@@ -5,7 +5,6 @@ import (
 	"net/url"
 	"strconv"
 
-
 	"github.com/devuo/opendx/internal/results"
 )
 
@@ -13,10 +12,13 @@ templ DriversResults(sh Shell, report results.DriversReport, sort, direction str
 	@AppShell(sh, "Drivers results") {
 		<h1 class={ pageTitle }>Results</h1>
 		if len(report.Snapshots) == 0 {
-			<p class="mt-4 text-slate-600">No published Snapshots yet.</p>
+			@noResults(sh)
 		} else {
 			@resultsTabs(report.Selection, "drivers")
 			@resultsControls(report.Selection, "/results") {
+				if len(report.Drivers) > 0 {
+					@csvLink(DriversCSVPath(report, sort, direction))
+				}
 				<input type="hidden" name="sort" value={ sort }/>
 				<input type="hidden" name="direction" value={ direction }/>
 			}
@@ -34,72 +36,56 @@ templ DriversResults(sh Shell, report results.DriversReport, sort, direction str
 			if len(report.Drivers) == 0 {
 				<p class="mt-4 text-slate-600">This Snapshot has no Drivers.</p>
 			} else {
-				<div class="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-					<div>
-						<div class={ card + " relative overflow-x-auto" }>
-							<table class="w-full text-left text-sm">
-								<thead class="border-b border-slate-100 bg-slate-50 text-slate-600">
+				<div class="mt-6">
+					<div class={ card + " relative overflow-x-auto" }>
+						<table class="w-full text-left text-sm">
+							<thead class="border-b border-slate-100 bg-slate-50 text-slate-600">
+								<tr>
+									@driversSortHeader(report, "Driver", "driver", sort, direction)
+									@driversSortHeader(report, "Driver score", "score", sort, direction)
+									@driversSortHeader(report, "Responses", "responses", sort, direction)
+									<th scope="col" class="px-4 py-3">Score change</th>
+									@driversSortHeader(report, "Vote rank", "rank", sort, direction)
+									@driversSortHeader(report, "Comments", "comments", sort, direction)
+								</tr>
+							</thead>
+							<tbody class="divide-y divide-slate-200">
+								for _, driver := range report.Drivers {
 									<tr>
-										@driversSortHeader(report, "Driver", "driver", sort, direction)
-										@driversSortHeader(report, "Driver score", "score", sort, direction)
-										@driversSortHeader(report, "Responses", "responses", sort, direction)
-										<th scope="col" class="px-4 py-3">Score change</th>
-										@driversSortHeader(report, "Vote rank", "rank", sort, direction)
-										@driversSortHeader(report, "Comments", "comments", sort, direction)
-									</tr>
-								</thead>
-								<tbody class="divide-y divide-slate-200">
-									for _, driver := range report.Drivers {
-										<tr>
-											<th scope="row" class="px-4 py-3">
-												<a href={ templ.SafeURL((DriverPlan{Filter: report.Filter}).Path(DriverPath(report.SnapshotID, driver.Key, ""), false)) } class={ linkClass }>{ driver.Name }</a>
-												<p class="mt-1 font-normal text-slate-600">{ driver.SurveyItem }</p>
-											</th>
-											if driver.Score == nil {
-												<td class="px-4 py-3 text-slate-600">Hidden</td>
-												<td class="px-4 py-3 text-slate-600">Hidden</td>
-											} else {
-												<td class="px-4 py-3">
-													<span class="tabular-nums">{ percent(driver.Score.Value) }</span>
-													<progress class="block h-2 w-24 accent-indigo-600" aria-hidden="true" max="100" value={ strconv.FormatFloat(driver.Score.Value, 'f', -1, 64) }></progress>
-												</td>
-												<td class="px-4 py-3 tabular-nums">{ strconv.Itoa(driver.Score.SampleSize) }</td>
-											}
-											<td class="px-4 py-3 tabular-nums">
-												@comparisonBadge(driver.Comparison, "Driver score", "", false)
+										<th scope="row" class="px-4 py-3">
+											<a href={ templ.SafeURL((DriverPlan{Filter: report.Filter}).Path(DriverPath(report.SnapshotID, driver.Key, ""), false)) } class={ linkClass }>{ driver.Name }</a>
+											<p class="mt-1 font-normal text-slate-600">{ driver.SurveyItem }</p>
+										</th>
+										if driver.Score == nil {
+											<td class="px-4 py-3 text-slate-600">Hidden</td>
+											<td class="px-4 py-3 text-slate-600">Hidden</td>
+										} else {
+											<td class="px-4 py-3">
+												<span class="tabular-nums">{ percent(driver.Score.Value) }</span>
+												<progress class="block h-2 w-24 accent-indigo-600" aria-hidden="true" max="100" value={ strconv.FormatFloat(driver.Score.Value, 'f', -1, 64) }></progress>
 											</td>
-											if driver.Votes == nil {
-												<td class="px-4 py-3 text-slate-600">Hidden</td>
-												<td class="px-4 py-3 text-slate-600">Hidden</td>
+											<td class="px-4 py-3 tabular-nums">{ strconv.Itoa(driver.Score.SampleSize) }</td>
+										}
+										<td class="px-4 py-3 tabular-nums">
+											@comparisonBadge(driver.Comparison, "Driver score", "", false)
+										</td>
+										if driver.Votes == nil {
+											<td class="px-4 py-3 text-slate-600">Hidden</td>
+											<td class="px-4 py-3 text-slate-600">Hidden</td>
+										} else {
+											if driver.Votes.Rank == 0 {
+												<td class="px-4 py-3 text-slate-600">Unranked</td>
 											} else {
-												if driver.Votes.Rank == 0 {
-													<td class="px-4 py-3 text-slate-600">Unranked</td>
-												} else {
-													<td class="px-4 py-3 tabular-nums">{ strconv.Itoa(driver.Votes.Rank) }</td>
-												}
-												<td class="px-4 py-3 tabular-nums">{ strconv.Itoa(driver.Votes.CommentCount) }</td>
+												<td class="px-4 py-3 tabular-nums">{ strconv.Itoa(driver.Votes.Rank) }</td>
 											}
-										</tr>
-									}
-								</tbody>
-							</table>
-						</div>
-						@csvLink(DriversCSVPath(report, sort, direction))
-						<p class="mt-3 text-sm text-slate-600">Scores require three applicable ratings. Vote ranks and Comment counts cover the whole Snapshot and require three Responses covering the Driver.</p>
+											<td class="px-4 py-3 tabular-nums">{ strconv.Itoa(driver.Votes.CommentCount) }</td>
+										}
+									</tr>
+								}
+							</tbody>
+						</table>
 					</div>
-					<aside class={ card + " p-4" } aria-labelledby="driver-comments">
-						<h2 id="driver-comments" class="font-semibold">Comments</h2>
-						if len(report.Comments) == 0 {
-							<p class="mt-2 text-sm text-slate-600">No visible Comments for this Snapshot.</p>
-						}
-						for _, comment := range report.Comments {
-							<article class="mt-3 border-t border-slate-200 pt-3">
-								<h3 class="text-sm font-medium">{ comment.Question }</h3>
-								<p class="text-sm text-slate-600">{ comment.Author }</p>
-								<p class="mt-2 whitespace-pre-wrap break-words text-sm">{ comment.Text }</p>
-							</article>
-						}
-					</aside>
+					<p class="mt-3 text-sm text-slate-600">Open a Driver to read Comments. Scores require three applicable ratings. Vote ranks and Comment counts cover the whole Snapshot and require three Responses covering the Driver.</p>
 				</div>
 			}
 		}
@@ -136,7 +122,12 @@ func resultsTabURL(sel results.Selection, tab string) string {
 templ resultsTabs(sel results.Selection, current string) {
 	<nav class="mt-4 flex flex-wrap gap-1 border-b border-slate-200" aria-label="Results">
 		for _, tab := range []struct{ key, label string }{{"summary", "Summary"}, {"drivers", "Drivers"}, {"workflows", "Workflows"}, {"csat", "CSAT"}, {"allocation", "Allocation"}, {"heatmap", "Heatmap"}} {
-			if tab.key == current {
+			if tab.key == "csat" && !sel.HasCSAT() {
+				<span class="group relative cursor-help px-3 py-2 text-sm text-slate-500" role="link" aria-disabled="true" tabindex="0" aria-describedby="csat-unavailable">
+					CSAT
+					<span id="csat-unavailable" role="tooltip" class="absolute bottom-full left-1/2 z-10 hidden w-44 -translate-x-1/2 rounded-md bg-slate-800 p-2 text-xs text-white group-hover:block group-focus:block">No CSAT items in this Snapshot.</span>
+				</span>
+			} else if tab.key == current {
 				<a href={ templ.SafeURL(resultsTabURL(sel, tab.key)) } aria-current="page" class="-mb-px border-b-2 border-indigo-600 px-3 py-2 text-sm font-medium text-indigo-700">{ tab.label }</a>
 			} else {
 				<a href={ templ.SafeURL(resultsTabURL(sel, tab.key)) } class="px-3 py-2 text-sm text-slate-600 hover:text-slate-900">{ tab.label }</a>
@@ -165,8 +156,8 @@ templ resultsControls(sel results.Selection, action string) {
 			</select>
 		</span>
 		@resultsComparisonPicker(sel)
-		{ children... }
 		<button type="submit" class={ secondaryButton }>View Snapshot</button>
+		{ children... }
 	</form>
 }
 
@@ -224,5 +215,10 @@ templ driversSortHeader(report results.DriversReport, label, column, sort, direc
 
 // csvLink downloads the table next to it as CSV, with the page's filters.
 templ csvLink(href string) {
-	<p class="mt-3 text-sm"><a href={ templ.SafeURL(href) } download data-csv class={ linkClass }>Download CSV</a></p>
+	<div class="ml-auto flex justify-end">
+		<a href={ templ.SafeURL(href) } download data-csv class={ secondaryButton }>
+			<svg class="size-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"></path></svg>
+			Download CSV
+		</a>
+	</div>
 }

@@ -38,6 +38,7 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	page.AdminRemoved = !p.Admin && r.URL.Query().Get("role") == "member"
 	page.Shell = s.shell(r, p, views.SectionOverview)
 	var err error
 	page.Results, err = s.homeResults(ctx, p.ID, !p.Admin)
@@ -289,7 +290,7 @@ func homeAttention(now time.Time, latest *survey.FrozenSnapshot, draft *survey.S
 	case draft != nil && draft.RescheduleRequired:
 		items = append(items, views.Attention{
 			Tone: views.ToneUrgent, Title: "Reschedule required",
-			Detail: "Paused because fewer than 3 People were eligible. Review Team assignments and choose a new Monday.",
+			Detail: "The response window elapsed or fewer than 3 People were eligible. Choose a new Monday to send it.",
 			Href:   snapshotSettingsPath + "#schedule", Action: "Review schedule",
 		})
 	case draft != nil:

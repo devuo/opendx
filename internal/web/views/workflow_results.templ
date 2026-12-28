@@ -34,10 +34,14 @@ templ WorkflowsResults(sh Shell, report results.WorkflowsReport) {
 	@AppShell(sh, "Workflows results") {
 		<h1 class={ pageTitle }>Results</h1>
 		if len(report.Snapshots) == 0 {
-			<p class="mt-4 text-slate-600">No published Snapshots yet.</p>
+			@noResults(sh)
 		} else {
 			@resultsTabs(report.Selection, "workflows")
-			@resultsControls(report.Selection, "/results/workflows")
+			@resultsControls(report.Selection, "/results/workflows") {
+				if len(report.Workflows) > 0 {
+					@csvLink(WorkflowsCSVPath(report))
+				}
+			}
 			if len(report.Workflows) == 0 {
 				<p class="mt-6 text-slate-600">This Snapshot didn't ask any Workflows.</p>
 			} else {
@@ -58,7 +62,7 @@ templ WorkflowsResults(sh Shell, report results.WorkflowsReport) {
 							for _, w := range report.Workflows {
 								<tr data-workflow={ w.Key }>
 									<th scope="row" class="px-4 py-3">
-										<a href={ templ.SafeURL(WorkflowPath(report.SnapshotID, w.Key, "")) } class={ linkClass }>{ w.Name }</a>
+										<a href={ templ.SafeURL(detailOrigin(report.Selection).detailPath(WorkflowPath(report.SnapshotID, w.Key, ""))) } class={ linkClass }>{ w.Name }</a>
 										if w.TimeLoss {
 											<span role="img" aria-label="Supports time loss" title="Supports time loss" class="ml-1">⏱</span>
 										}
@@ -95,7 +99,6 @@ templ WorkflowsResults(sh Shell, report results.WorkflowsReport) {
 						</tbody>
 					</table>
 				</div>
-				@csvLink(WorkflowsCSVPath(report))
 				<p class="mt-3 text-sm text-slate-600">The average is the mean of each answer's representative number. % in target is the share of answers inside the Optimal range. Annualized cost is shown for Workflows that support time loss: average weekly hours × 48, per person. Values require three answers.</p>
 			}
 		}
@@ -112,17 +115,20 @@ templ annualizedCostCell(w results.Workflow) {
 	}
 }
 
-templ WorkflowDetail(sh Shell, d results.WorkflowDetail, tab string) {
+templ WorkflowDetail(sh Shell, d results.WorkflowDetail, tab string, origin DetailOrigin) {
 	@AppShell(sh, d.Name+" · Workflows") {
-		<a href={ templ.SafeURL(fmt.Sprintf("/results/%d/workflows", d.Snapshot.ID)) } class={ moreLink }><span aria-hidden="true">←</span> Workflows</a>
+		<a href={ templ.SafeURL(origin.tablePath(fmt.Sprintf("/results/%d/workflows", d.Snapshot.ID))) } class={ moreLink }><span aria-hidden="true">←</span> Workflows</a>
 		<h1 class={ pageTitle + " mt-2" }>{ d.Name }</h1>
 		<p class="mt-1 text-sm text-slate-600">Snapshot { ShortDate(d.Snapshot.SendDate) }</p>
+		if origin.Filter != "" {
+			<p class="mt-2 text-sm text-slate-600">These results cover the entire organization. Return to the table to see your filtered selection.</p>
+		}
 		<nav class="mt-6 flex flex-wrap gap-1 border-b border-slate-200" aria-label="Workflow detail">
 			for _, t := range WorkflowTabs {
 				if t.Slug == tab {
-					<a aria-current="page" href={ templ.SafeURL(WorkflowPath(d.Snapshot.ID, d.Key, t.Slug)) } class="-mb-px border-b-2 border-indigo-600 px-3 py-2 text-sm font-medium text-indigo-700">{ t.Label }</a>
+					<a aria-current="page" href={ templ.SafeURL(origin.detailPath(WorkflowPath(d.Snapshot.ID, d.Key, t.Slug))) } class="-mb-px border-b-2 border-indigo-600 px-3 py-2 text-sm font-medium text-indigo-700">{ t.Label }</a>
 				} else {
-					<a href={ templ.SafeURL(WorkflowPath(d.Snapshot.ID, d.Key, t.Slug)) } class="px-3 py-2 text-sm text-slate-600 hover:text-slate-900">{ t.Label }</a>
+					<a href={ templ.SafeURL(origin.detailPath(WorkflowPath(d.Snapshot.ID, d.Key, t.Slug))) } class="px-3 py-2 text-sm text-slate-600 hover:text-slate-900">{ t.Label }</a>
 				}
 			}
 		</nav>
@@ -144,13 +150,13 @@ templ WorkflowDetail(sh Shell, d results.WorkflowDetail, tab string) {
 }
 
 templ workflowOverview(d results.WorkflowDetail) {
-	<div class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+	<div class={ "mt-6 grid gap-4 sm:grid-cols-2", templ.KV("xl:grid-cols-4", d.TimeLoss), templ.KV("lg:grid-cols-3", !d.TimeLoss) }>
 		<section class={ card + " p-5" }>
 			<h2 class="text-sm font-medium text-slate-600">Average</h2>
 			if d.Score == nil {
 				<p class="mt-1 text-slate-600">Hidden</p>
 			} else {
-				<p class="mt-1 text-3xl font-semibold tabular-nums">{ withUnit(d.Score.Average, d.Unit) }</p>
+				<p class="mt-1 text-xl font-semibold tabular-nums">{ withUnit(d.Score.Average, d.Unit) }</p>
 				<p class="mt-1 text-sm text-slate-600">{ "Based on " + strconv.Itoa(d.Score.SampleSize) + " answers." }</p>
 			}
 		</section>
@@ -159,7 +165,7 @@ templ workflowOverview(d results.WorkflowDetail) {
 			if d.Score == nil {
 				<p class="mt-1 text-slate-600">Hidden</p>
 			} else {
-				<p class="mt-1 text-3xl font-semibold tabular-nums">{ percent(d.Score.InTarget) }</p>
+				<p class="mt-1 text-xl font-semibold tabular-nums">{ percent(d.Score.InTarget) }</p>
 			}
 		</section>
 		<section class={ card + " p-5" }>
@@ -173,35 +179,37 @@ templ workflowOverview(d results.WorkflowDetail) {
 				if d.Score == nil {
 					<p class="mt-1 text-slate-600">Hidden</p>
 				} else {
-					<p class="mt-1 text-3xl font-semibold tabular-nums">{ annualizedCost(*d.Score.AnnualizedCost) }</p>
+					<p class="mt-1 text-xl font-semibold tabular-nums">{ annualizedCost(*d.Score.AnnualizedCost) }</p>
 					<p class="mt-1 text-sm text-slate-600">Per person: average weekly hours × 48.</p>
 				}
 			</section>
 		}
 	</div>
-	<section class={ card + " mt-6 p-5" }>
-		<h2 class="font-semibold">Distribution</h2>
-		if d.Distribution == nil {
-			<p class="mt-2 text-slate-600">Hidden: fewer than three answers.</p>
-		} else {
-			<ul class="mt-3 space-y-2 text-sm">
-				for _, share := range d.Distribution {
-					<li>
-						<span>{ share.Label + ": " + percent(share.Percent) }</span>
-						<progress class="block h-2 w-48 accent-indigo-600" aria-hidden="true" max="100" value={ strconv.FormatFloat(share.Percent, 'f', -1, 64) }></progress>
-					</li>
+	<div class="mt-6 grid gap-5 xl:grid-cols-2">
+		<section class={ card + " min-w-0 p-5" }>
+			<h2 class="font-semibold">Distribution</h2>
+			if d.Distribution == nil {
+				<p class="mt-2 text-slate-600">Hidden: fewer than three answers.</p>
+			} else {
+				<ul class="mt-3 space-y-2 text-sm">
+					for _, share := range d.Distribution {
+						<li>
+							<span>{ share.Label + ": " + percent(share.Percent) }</span>
+							<progress class="mt-1 block h-2 w-full accent-indigo-600" aria-hidden="true" max="100" value={ strconv.FormatFloat(share.Percent, 'f', -1, 64) }></progress>
+						</li>
+					}
+				</ul>
+			}
+		</section>
+		<section class={ card + " min-w-0 p-5" }>
+			<h2 class="font-semibold">Average over time</h2>
+			<ul class="mt-3 divide-y divide-slate-100 text-sm">
+				for _, point := range d.Trend {
+					<li class="py-2 tabular-nums">{ workflowTrendLabel(point, d.Unit) }</li>
 				}
 			</ul>
-		}
-	</section>
-	<section class={ card + " mt-6 p-5" }>
-		<h2 class="font-semibold">Average over time</h2>
-		<ul class="mt-3 space-y-1 text-sm">
-			for _, point := range d.Trend {
-				<li class="tabular-nums">{ workflowTrendLabel(point, d.Unit) }</li>
-			}
-		</ul>
-	</section>
+		</section>
+	</div>
 }
 
 func workflowTrendLabel(point results.WorkflowTrendPoint, unit string) string {

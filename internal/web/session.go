@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/devuo/opendx/internal/ent"
 )
 
 const (
@@ -65,11 +67,19 @@ type sessions struct {
 	secure bool
 }
 
-func (s *sessions) set(w http.ResponseWriter, slackUserID string) {
+// An old grant must not work after the same Slack ID becomes active again.
+func activation(p *ent.Person) string {
+	if p.ReactivatedAt == nil {
+		return "initial"
+	}
+	return p.ReactivatedAt.UTC().Format(time.RFC3339Nano)
+}
+
+func (s *sessions) set(w http.ResponseWriter, p *ent.Person) {
 	exp := s.now().Add(sessionLifetime)
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
-		Value:    s.seal(exp, slackUserID),
+		Value:    s.seal(exp, "session", p.SlackUserID, activation(p)),
 		Path:     "/",
 		Expires:  exp,
 		HttpOnly: true,
@@ -90,16 +100,15 @@ func (s *sessions) clear(w http.ResponseWriter) {
 	})
 }
 
-// get returns the Slack user ID of the signed-in Person, or "" if the request
-// has no valid, unexpired session.
-func (s *sessions) get(r *http.Request) string {
+// get validates the signed cookie. The caller also checks the current activation.
+func (s *sessions) get(r *http.Request) (id, version string) {
 	c, err := r.Cookie(sessionCookie)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	fields, ok := s.open(c.Value)
-	if !ok || len(fields) != 1 {
-		return ""
+	if !ok || len(fields) != 3 || fields[0] != "session" {
+		return "", ""
 	}
-	return fields[0]
+	return fields[1], fields[2]
 }

@@ -23,11 +23,14 @@ func peopleCount(n int) string {
 	return fmt.Sprintf("%d People", n)
 }
 
-func timelineLine(a *HomeAdmin) string {
+func timelineLine(a *HomeAdmin, now time.Time) string {
 	switch {
 	case a.Snapshot != nil && a.Snapshot.State == "Open":
 		s := a.Snapshot
-		return fmt.Sprintf("The Snapshot of %s is open until %s.", dayMonth(s.Timing.SendDate), dayMonth(s.Timing.Deadline))
+		if !now.Before(s.Timing.Deadline.AddDate(0, 0, 1)) {
+			return fmt.Sprintf("The Snapshot of %s is still open. The deadline passed on %s.", dayMonth(s.Timing.SendDate), dayMonth(s.Timing.Deadline))
+		}
+		return fmt.Sprintf("The Snapshot of %s is open. Responses are due by %s (UTC).", dayMonth(s.Timing.SendDate), dayMonth(s.Timing.Deadline))
 	case a.Snapshot != nil:
 		s := a.Snapshot
 		line := fmt.Sprintf("The Snapshot of %s closed on %s.", dayMonth(s.Timing.SendDate), dayMonth(s.ClosedOn()))

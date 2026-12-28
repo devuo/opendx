@@ -197,7 +197,7 @@ func csatSection(p SnapshotSettingsPage) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\"> <label class=\"text-sm\">Name <input type=\"text\" name=\"name\" required class=\"block w-64 rounded-md border border-slate-300 px-3 py-1.5\"></label> <label class=\"text-sm\">Description <input type=\"text\" name=\"description\" class=\"block w-80 rounded-md border border-slate-300 px-3 py-1.5\"></label> <button type=\"submit\" class=\"rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-100\">Add CSAT item</button></form></section>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\"> <label class=\"min-w-0 max-w-full text-sm\">Name <input type=\"text\" name=\"name\" required class=\"block w-64 max-w-full rounded-md border border-slate-300 px-3 py-1.5\"></label> <label class=\"min-w-0 max-w-full text-sm\">Description <input type=\"text\" name=\"description\" class=\"block w-80 max-w-full rounded-md border border-slate-300 px-3 py-1.5\"></label> <button type=\"submit\" class=\"rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-100\">Add CSAT item</button></form></section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

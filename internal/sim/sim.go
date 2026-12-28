@@ -146,7 +146,7 @@ func Start(cfg Config) (*Sim, error) {
 	web, err := s.listen(cfg.Addr, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := s.handler.Load()
 		if h == nil {
-			http.Error(w, "opendx is restarting", http.StatusServiceUnavailable)
+			http.Error(w, "OpenDX is restarting", http.StatusServiceUnavailable)
 			return
 		}
 		(*h).ServeHTTP(w, r)
@@ -282,6 +282,11 @@ func (s *Sim) startApp(seed bool) error {
 	}
 	s.drainPasses()
 	ctx := context.Background()
+	if seed {
+		if err := app.SeedDatabase(ctx, cfg.DatabasePath, false, s.clock.Now()); err != nil {
+			return fmt.Errorf("seed: %w", err)
+		}
+	}
 	a, err := app.New(ctx, cfg, app.Deps{
 		Clock: s.clock, LogOutput: s.cfg.LogOutput,
 		SlackIssuer: s.slack.URL, SlackAPIURL: s.slack.APIURL(),
@@ -298,11 +303,6 @@ func (s *Sim) startApp(seed bool) error {
 	s.app = a
 	if err := s.waitForPass(s.clock.Now()); err != nil {
 		return err
-	}
-	if seed {
-		if err := a.Seed(ctx); err != nil {
-			return fmt.Errorf("seed: %w", err)
-		}
 	}
 	h := a.Handler()
 	s.handler.Store(&h)
@@ -373,6 +373,9 @@ func (s *Sim) resetLocked(name string) error {
 	if err := s.startApp(true); err != nil {
 		return err
 	}
+	// A reset starts with the fixture's traffic, excluding startup checks
+	// (bot identity and directory refresh) from the previous step.
+	s.slack.ClearCaptures()
 	if err := f.setup(context.Background(), s, s.app); err != nil {
 		return fmt.Errorf("fixture %s: %w", f.Name, err)
 	}

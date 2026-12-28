@@ -50,13 +50,13 @@ templ DriverDetail(sh Shell, d results.DriverDetail, tab string, plan DriverPlan
 				@driverComments(d)
 			default:
 				<div class="mt-4 flex flex-wrap items-center gap-3">
-                    <a href={ templ.SafeURL(plan.Path(DriverPath(d.Snapshot.ID, d.Key, ""), true)) } download data-driver-plan class={ secondaryButton }>Download action plan (Markdown)</a>
-                    <span class="text-sm text-slate-600">{ plan.Scope() } · { plan.Baseline() }</span>
-                </div>
-                if plan.Filter != "" {
-                    <p class="mt-2 text-sm text-slate-600">The plan uses the selected filter and omits its label. The results below cover the entire organization.</p>
-                }
-                @driverOverview(d)
+					<a href={ templ.SafeURL(plan.Path(DriverPath(d.Snapshot.ID, d.Key, ""), true)) } download data-driver-plan class={ secondaryButton }>Download action plan (Markdown)</a>
+					<span class="text-sm text-slate-600">{ plan.Scope() } · { plan.Baseline() }</span>
+				</div>
+				if plan.Filter != "" {
+					<p class="mt-2 text-sm text-slate-600">The plan uses the selected filter and omits its label. The results below cover the entire organization.</p>
+				}
+				@driverOverview(d)
 		}
 	}
 }
@@ -93,38 +93,40 @@ templ driverOverview(d results.DriverDetail) {
 			</div>
 		}
 	</section>
-	<section class={ card + " mt-6 p-5" }>
-		<h2 class="font-semibold">Average rating</h2>
-		<p class="text-sm text-slate-600">From 1 (Never) to 5 (Always), across Snapshots that asked this Driver.</p>
-		<div class={ chartRegion } tabindex="0" role="region" aria-label="Average rating chart">
-			@averageTrendSVG(newAverageTrendChart(d.Trend))
-		</div>
-	</section>
-	<section class={ card + " mt-6 p-5" }>
-		<h2 class="font-semibold">Distribution trend</h2>
-		<div class={ chartRegion } tabindex="0" role="region" aria-label="Distribution trend chart">
-			@distributionTrendSVG(newDistributionTrendChart(d.Trend))
-		</div>
-		<details class="mt-2 text-sm">
-			<summary class="cursor-pointer rounded py-3 font-medium text-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600">View average and distribution by Snapshot</summary>
-			<dl class="divide-y divide-slate-100">
-				for _, pt := range d.Trend {
-					<div class="flex flex-wrap justify-between gap-2 py-2">
-						<dt class="font-medium">{ ShortDate(pt.Snapshot.SendDate) }</dt>
-						<dd class="tabular-nums text-slate-700">
-							if !pt.Asked {
-								Not asked
-							} else if dist := pt.Distribution; dist != nil {
-								{ fmt.Sprintf("Average %.1f · Bad %s · So-so %s · Good %s", dist.Average, percent(dist.Bad), percent(dist.SoSo), percent(dist.Good)) }
-							} else {
-								Hidden
-							}
-						</dd>
-					</div>
-				}
-			</dl>
-		</details>
-	</section>
+	<div class="mt-6 grid gap-5 xl:grid-cols-2">
+		<section class={ card + " min-w-0 p-5" }>
+			<h2 class="font-semibold">Average rating</h2>
+			<p class="text-sm text-slate-600">From 1 (Never) to 5 (Always), across Snapshots that asked this Driver.</p>
+			<div class={ chartRegion } tabindex="0" role="region" aria-label="Average rating chart">
+				@averageTrendSVG(newAverageTrendChart(d.Trend))
+			</div>
+		</section>
+		<section class={ card + " min-w-0 p-5" }>
+			<h2 class="font-semibold">Distribution trend</h2>
+			<div class={ chartRegion } tabindex="0" role="region" aria-label="Distribution trend chart">
+				@distributionTrendSVG(newDistributionTrendChart(d.Trend))
+			</div>
+			<details class="mt-2 text-sm">
+				<summary class="cursor-pointer rounded py-3 font-medium text-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600">View average and distribution by Snapshot</summary>
+				<dl class="divide-y divide-slate-100">
+					for _, pt := range d.Trend {
+						<div class="flex flex-wrap justify-between gap-2 py-2">
+							<dt class="font-medium">{ ShortDate(pt.Snapshot.SendDate) }</dt>
+							<dd class="tabular-nums text-slate-700">
+								if !pt.Asked {
+									Not asked
+								} else if dist := pt.Distribution; dist != nil {
+									{ fmt.Sprintf("Average %.1f · Bad %s · So-so %s · Good %s", dist.Average, percent(dist.Bad), percent(dist.SoSo), percent(dist.Good)) }
+								} else {
+									Hidden
+								}
+							</dd>
+						</div>
+					}
+				</dl>
+			</details>
+		</section>
+	</div>
 }
 
 const chartRegion = "mt-4 overflow-x-auto rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"

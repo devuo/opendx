@@ -198,7 +198,7 @@ func surveyStep(progress survey.SurveyProgress, requested string) string {
 
 func (s *server) surveyError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, survey.ErrSurveyUnavailable) {
-		s.renderStatus(w, r, http.StatusNotFound, views.Message("Survey unavailable", err.Error()))
+		s.renderStatus(w, r, http.StatusNotFound, views.StatusPage("calendar", "Survey unavailable", "There is no survey available for you right now. Check Overview for your next invitation.", "/", "Back to Overview"))
 		return
 	}
 	// Database errors on this path may contain answer values.

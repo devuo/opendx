@@ -209,20 +209,20 @@ func SelfReportedAttributes(sh Shell, attributes []schema.SelfReportedAttribute,
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" required></label><fieldset x-data=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" required></label><fieldset class=\"min-w-0\" x-data=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var11 string
 				templ_7745c5c3_Var11, templ_7745c5c3_Err = templruntime.NewAttributeExpression(optionEditorData(draft.Options)).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `attributes.templ`, Line: 44, Col: 54}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `attributes.templ`, Line: 44, Col: 70}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var11)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "\"><legend class=\"font-medium\">Options</legend><p class=\"mb-2 text-sm text-slate-600\">Add 2 to 11 options. Drag to reorder, or use the arrow buttons.</p><template x-for=\"(_, index) in options\" :key=\"index\"><div class=\"mb-2 flex items-center gap-2\" @dragover.prevent @drop.prevent=\"if (dragging !== null) { options.splice(index, 0, options.splice(dragging, 1)[0]); dragging = null }\"><span class=\"cursor-grab px-1\" draggable=\"true\" @dragstart=\"dragging = index; $event.dataTransfer.setData('text/plain', String(index))\" @dragend=\"dragging = null\" aria-hidden=\"true\">⠿</span> <input class=\"min-w-0 flex-1 rounded border border-slate-300 p-2\" name=\"option\" x-model=\"options[index]\" :aria-label=\"'Option ' + (index + 1)\" required> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "\"><legend class=\"font-medium\">Options</legend><p class=\"mb-2 text-sm text-slate-600\">Add 2 to 11 options. Drag to reorder, or use the arrow buttons.</p><template x-for=\"(_, index) in options\" :key=\"index\"><div class=\"mb-2 flex flex-wrap items-center gap-2\" @dragover.prevent @drop.prevent=\"if (dragging !== null) { options.splice(index, 0, options.splice(dragging, 1)[0]); dragging = null }\"><span class=\"cursor-grab px-1\" draggable=\"true\" @dragstart=\"dragging = index; $event.dataTransfer.setData('text/plain', String(index))\" @dragend=\"dragging = null\" aria-hidden=\"true\">⠿</span> <input class=\"min-w-0 grow basis-36 rounded border border-slate-300 p-2\" name=\"option\" x-model=\"options[index]\" :aria-label=\"'Option ' + (index + 1)\" required> ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

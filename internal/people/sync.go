@@ -53,7 +53,12 @@ func (s *Syncer) Sync(ctx context.Context) error {
 		return s.WithDirectory(ctx, s.Sync)
 	}
 	if len(directory) == 0 {
-		return nil
+		// Dev login has a local seeded roster. An empty Slack response cannot
+		// establish freshness for a deployment with a cached directory.
+		if _, offline := s.slack.(*slack.Memory); offline {
+			return nil
+		}
+		return fmt.Errorf("Slack returned an empty People directory")
 	}
 	return db.InTx(ctx, s.ent, func(ctx context.Context, tx *ent.Tx) error {
 		return s.applyDirectory(ctx, tx, directory)
@@ -86,21 +91,21 @@ func (s *Syncer) applyDirectory(ctx context.Context, tx *ent.Tx, directory []sla
 			if err := create.Exec(ctx); err != nil {
 				return err
 			}
-			changes = append(changes, fmt.Sprintf("Created Person %s (%s), Admin=%t, deactivated=%t", p.ID, p.Name, admin, p.Deactivated))
+			changes = append(changes, fmt.Sprintf("Created Person %s, Admin=%t, deactivated=%t", p.ID, admin, p.Deactivated))
 			continue
 		}
 		var fields []string
 		if old.Name != p.Name {
-			fields = append(fields, fmt.Sprintf("name=%q", p.Name))
+			fields = append(fields, "name changed")
 		}
 		if old.Email != p.Email {
-			fields = append(fields, fmt.Sprintf("email=%q", p.Email))
+			fields = append(fields, "email changed")
 		}
 		if old.AvatarURL != p.AvatarURL {
 			fields = append(fields, "avatar changed")
 		}
 		if old.Timezone != p.Timezone {
-			fields = append(fields, fmt.Sprintf("timezone=%q", p.Timezone))
+			fields = append(fields, "timezone changed")
 		}
 		if admin {
 			fields = append(fields, "Admin=true")
@@ -131,13 +136,19 @@ func (s *Syncer) applyDirectory(ctx context.Context, tx *ent.Tx, directory []sla
 					}
 				}
 			} else {
-				update.SetReactivatedAt(now)
+				// Reactivation versions signed sessions, including multiple
+				// transitions during the same clock tick.
+				reactivated := now
+				if old.ReactivatedAt != nil && !reactivated.After(*old.ReactivatedAt) {
+					reactivated = old.ReactivatedAt.Add(time.Nanosecond)
+				}
+				update.SetReactivatedAt(reactivated)
 			}
 		}
 		if err := update.Exec(ctx); err != nil {
 			return err
 		}
-		changes = append(changes, fmt.Sprintf("Updated Person %s (%s): %s", p.ID, p.Name, strings.Join(fields, ", ")))
+		changes = append(changes, fmt.Sprintf("Updated Person %s: %s", p.ID, strings.Join(fields, ", ")))
 	}
 	slices.Sort(changes)
 	audit.AddDetails(ctx, changes...)

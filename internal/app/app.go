@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"os/signal"
@@ -111,7 +112,9 @@ func (p *pending) wait() {
 // New opens the database, runs migrations and builds the HTTP handlers. It
 // refuses a config that isn't safe to run.
 func New(ctx context.Context, cfg Config, deps Deps) (*App, error) {
-	if err := cfg.validate(); err != nil {
+	// Tests and the local simulator inject both Slack endpoints and supply their own listeners.
+	simulated := cfg.Addr == "" && deps.SlackIssuer != "" && deps.SlackAPIURL != "" && deps.SlackAPIURL != slack.DefaultAPIURL
+	if err := cfg.validate(simulated); err != nil {
 		return nil, err
 	}
 	if deps.Clock == nil {
@@ -133,7 +136,7 @@ func New(ctx context.Context, cfg Config, deps Deps) (*App, error) {
 
 	secret := []byte(cfg.SessionSecret)
 	if len(secret) == 0 {
-		log.Warn("OPENDX_SESSION_SECRET is not set; using a random secret, so sessions end when opendx restarts")
+		log.Warn("OPENDX_SESSION_SECRET is not set; using a random secret, so sessions end when OpenDX restarts")
 		secret = make([]byte, 32)
 		_, _ = rand.Read(secret)
 	}
@@ -142,6 +145,7 @@ func New(ctx context.Context, cfg Config, deps Deps) (*App, error) {
 	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 
 	slackMetrics := slack.NewMetrics(reg)
+	workspaceID := cfg.SlackTestWorkspace
 	var workspace slack.Client
 	var outbox *slack.Memory
 	if cfg.SlackBotToken == "" {
@@ -155,7 +159,13 @@ func New(ctx context.Context, cfg Config, deps Deps) (*App, error) {
 		}
 		log.Info("Slack test roster verified", "count", len(cfg.SlackTestUsers))
 	} else {
-		workspace = slack.NewWebAPIWithClock(deps.SlackAPIURL, cfg.SlackBotToken, slackMetrics, deps.Clock)
+		api := slack.NewWebAPIWithClock(deps.SlackAPIURL, cfg.SlackBotToken, slackMetrics, deps.Clock)
+		id, err := api.BotWorkspace(ctx)
+		if err != nil {
+			return nil, err
+		}
+		workspaceID = id
+		workspace = api
 	}
 
 	var binding string
@@ -167,8 +177,13 @@ func New(ctx context.Context, cfg Config, deps Deps) (*App, error) {
 		key := hmac.New(sha256.New, secret)
 		key.Write([]byte("opendx-qa:" + binding))
 		secret = key.Sum(nil)
+	} else if workspaceID != "" {
+		// Scope signed login and authorization data to this Slack installation.
+		key := hmac.New(sha256.New, secret)
+		key.Write([]byte("opendx-workspace:" + workspaceID))
+		secret = key.Sum(nil)
 	}
-	client, sqldb, err := db.OpenBound(ctx, cfg.DatabasePath, binding)
+	client, sqldb, err := db.OpenBound(ctx, cfg.DatabasePath, workspaceID, binding)
 	if err != nil {
 		return nil, err
 	}
@@ -237,41 +252,69 @@ func New(ctx context.Context, cfg Config, deps Deps) (*App, error) {
 			log.ErrorContext(syncCtx, "scheduled Notification delivery failed", "error", err)
 		}
 	}
-	// The hourly People sync runs on the minute tick that falls due, before
-	// that tick's Snapshot and Notification work, so a directory change (such
-	// as the bootstrap Admin appearing) is always seen by the same pass and
-	// one pass never races another.
-	nextSync := deps.Clock.Now().Add(time.Hour)
+	// A persisted directory may be stale after downtime. Every bot-backed
+	// startup must refresh it before freezing a population. A failed sync
+	// leaves the refresh due so the next minute tick retries.
+	var lastSync atomic.Pointer[time.Time]
+	reg.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+		Name: "opendx_directory_sync_age_seconds",
+		Help: "Seconds since the last successful scheduled Slack directory sync, +Inf before first success, zero in offline mode.",
+	}, func() float64 {
+		if outbox != nil {
+			return 0
+		}
+		at := lastSync.Load()
+		if at == nil {
+			return math.Inf(1)
+		}
+		return max(0, deps.Clock.Now().Sub(*at).Seconds())
+	}))
+	var nextSync time.Time
+	if outbox != nil {
+		// Dev login uses seeded People and has no external directory.
+		nextSync = deps.Clock.Now().Add(time.Hour)
+	}
+	directoryReady := func() bool {
+		if deps.Clock.Now().Before(nextSync) {
+			return true
+		}
+		if err := syncer.Sync(syncCtx); err != nil {
+			if syncCtx.Err() == nil {
+				log.ErrorContext(syncCtx, "People sync failed, deferring Snapshot opening", "error", err)
+			}
+			return false
+		}
+		at := deps.Clock.Now()
+		lastSync.Store(&at)
+		nextSync = at.Add(time.Hour)
+		return true
+	}
+	runPass := func(tick time.Time) {
+		if directoryReady() {
+			runSnapshotLifecycle()
+		}
+		deliverNotifications()
+		runScheduledNotifications()
+		finishPass(tick)
+	}
 	go func() {
 		defer close(a.syncDone)
 		defer snapshotTicker.Stop()
-		runSnapshotLifecycle()
-		deliverNotifications()
-		runScheduledNotifications()
-		finishPass(deps.Clock.Now())
+		runPass(deps.Clock.Now())
 		for {
 			select {
 			case <-syncCtx.Done():
 				return
 			case tick := <-snapshotTicker.Ticks():
 				schedulerLag.Set(max(0, deps.Clock.Now().Sub(tick).Seconds()))
-				if !tick.Before(nextSync) {
-					nextSync = tick.Add(time.Hour)
-					if err := syncer.Sync(syncCtx); err != nil && syncCtx.Err() == nil {
-						log.ErrorContext(syncCtx, "hourly People sync failed", "error", err)
-					}
-				}
-				runSnapshotLifecycle()
-				deliverNotifications()
-				runScheduledNotifications()
-				finishPass(tick)
+				runPass(tick)
 			case <-deliveryWake:
 				deliverNotifications()
 				a.wakes.done()
 			}
 		}
 	}()
-	a.people = people.New(client, deps.Clock, cfg.BootstrapAdminEmail)
+	a.people = people.New(client, deps.Clock, cfg.BootstrapAdminEmail, cfg.RecoveryAdminID)
 	a.handler = web.Handler(web.Options{
 		Ent:     client,
 		Survey:  surveys,
@@ -300,8 +343,8 @@ func New(ctx context.Context, cfg Config, deps Deps) (*App, error) {
 		Syncer:        syncer,
 		BaseURL:       cfg.BaseURL,
 		Slack: web.SlackSignIn{
-			Issuer:        deps.SlackIssuer,
-			TestWorkspace: cfg.SlackTestWorkspace, TestUsers: cfg.SlackTestUsers,
+			Issuer:      deps.SlackIssuer,
+			WorkspaceID: workspaceID, TestUsers: cfg.SlackTestUsers,
 			ClientID:     cfg.SlackClientID,
 			ClientSecret: cfg.SlackClientSecret,
 			RedirectURL:  cfg.BaseURL + web.SlackCallbackPath,
@@ -338,6 +381,21 @@ func (a *App) MetricsHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", a.metrics)
 	return mux
+}
+
+// SeedDatabase prepares a development or simulator database without
+// starting a scheduler that could claim notifications or import People.
+func SeedDatabase(ctx context.Context, path string, devAdmin bool, now time.Time) error {
+	client, sqlDB, err := db.Open(ctx, path)
+	if err != nil {
+		return err
+	}
+	defer sqlDB.Close()
+	defer client.Close()
+	if err := survey.NewService(client).LoadDefaultLibrary(ctx); err != nil {
+		return err
+	}
+	return seed.Run(ctx, client, devAdmin, now)
 }
 
 // Seed adds fake data for local development and enables the seeded Admin in dev mode.
@@ -380,15 +438,10 @@ func Run(ctx context.Context, args []string, getenv func(string) string, stdout 
 		if cfg.SlackBotToken != "" {
 			return errors.New("cannot seed with a Slack bot token")
 		}
-		a, err := New(ctx, cfg, Deps{LogOutput: stdout})
-		if err != nil {
-			return err
-		}
-		defer a.Close()
-		if err := a.Seed(ctx); err != nil {
+		if err := SeedDatabase(ctx, cfg.DatabasePath, cfg.DevLogin, clock.Real{}.Now()); err != nil {
 			return fmt.Errorf("seed: %w", err)
 		}
-		a.log.Info("seeded database", "path", cfg.DatabasePath)
+		slog.New(slog.NewJSONHandler(stdout, nil)).Info("seeded database", "path", cfg.DatabasePath)
 		return nil
 	default:
 		return fmt.Errorf("unknown command %q (want serve, seed or sandbox-check)", cmd)

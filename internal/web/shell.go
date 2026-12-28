@@ -30,7 +30,7 @@ func (s *server) shell(r *http.Request, p *ent.Person, current views.Section) vi
 // session in a cache. Static files stay cacheable.
 func (s *server) noStoreWhenSignedIn(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.URL.Path, "/static/") && s.sessions.get(r) != "" {
+		if id, _ := s.sessions.get(r); !strings.HasPrefix(r.URL.Path, "/static/") && id != "" {
 			w.Header().Set("Cache-Control", "no-store")
 		}
 		next.ServeHTTP(w, r)

@@ -9,12 +9,19 @@ import (
 templ lifecycleMessages(p SnapshotSettingsPage) {
 	<section class="mt-6 rounded-lg border border-slate-200 bg-white p-5">
 		<h2 class="text-lg font-semibold">Lifecycle messages</h2>
-		<form class="mt-3" method="post" action="/settings/snapshot/messages" x-data="{ preview: false }">
+		<form
+			class="mt-3"
+			method="post"
+			action="/settings/snapshot/messages"
+			x-data="{ preview: false, invalid: false }"
+			@invalid.capture.prevent="preview = false; invalid = true; $nextTick(() => $el.querySelector('textarea:invalid')?.focus())"
+			@input="if (invalid) invalid = !!$el.querySelector('textarea:invalid')"
+		>
 			<input type="hidden" name="view" value={ p.View }/>
 			<label class="block text-sm">
 				Sender
 				<select name="sender" class="mt-1 block rounded-md border border-slate-300 px-3 py-1.5">
-					<option value="">opendx bot</option>
+					<option value="">OpenDX bot</option>
 					for _, sender := range p.Senders {
 						if !sender.Deactivated {
 							<option value={ sender.SlackUserID } selected?={ p.Messages.Sender == sender.SlackUserID }>{ sender.Name }</option>
@@ -22,19 +29,42 @@ templ lifecycleMessages(p SnapshotSettingsPage) {
 					}
 				</select>
 			</label>
-			<div class="mt-4 inline-flex rounded-md border border-slate-300 text-sm" role="tablist" aria-label="Message editor"
+			<div
+				class="mt-4 inline-flex rounded-md border border-slate-300 text-sm"
+				role="tablist"
+				aria-label="Message editor"
 				@keydown.left.prevent="$el.querySelector('[aria-selected=false]').focus(); $el.querySelector('[aria-selected=false]').click()"
-				@keydown.right.prevent="$el.querySelector('[aria-selected=false]').focus(); $el.querySelector('[aria-selected=false]').click()">
-				<button type="button" class="rounded-l-md px-3 py-1 aria-selected:bg-slate-800 aria-selected:text-white"
-					id="lifecycle-write-tab" role="tab" aria-controls="lifecycle-write" aria-selected="true"
-					:aria-selected="!preview" :tabindex="preview ? -1 : 0" @click="preview = false">Write</button>
-				<button type="button" class="rounded-r-md px-3 py-1 aria-selected:bg-slate-800 aria-selected:text-white"
-					id="lifecycle-preview-tab" role="tab" aria-controls="lifecycle-preview" aria-selected="false"
-					:aria-selected="preview" :tabindex="preview ? 0 : -1" @click="preview = true"
-					hx-post="/settings/snapshot/messages/preview" hx-include="closest form" hx-target="#lifecycle-preview-content">Preview</button>
+				@keydown.right.prevent="$el.querySelector('[aria-selected=false]').focus(); $el.querySelector('[aria-selected=false]').click()"
+			>
+				<button
+					type="button"
+					class="rounded-l-md px-3 py-1 aria-selected:bg-slate-800 aria-selected:text-white"
+					id="lifecycle-write-tab"
+					role="tab"
+					aria-controls="lifecycle-write"
+					aria-selected="true"
+					:aria-selected="!preview"
+					:tabindex="preview ? -1 : 0"
+					@click="preview = false"
+				>Write</button>
+				<button
+					type="button"
+					class="rounded-r-md px-3 py-1 aria-selected:bg-slate-800 aria-selected:text-white"
+					id="lifecycle-preview-tab"
+					role="tab"
+					aria-controls="lifecycle-preview"
+					aria-selected="false"
+					:aria-selected="preview"
+					:tabindex="preview ? 0 : -1"
+					@click="preview = true"
+					hx-post="/settings/snapshot/messages/preview"
+					hx-include="closest form"
+					hx-target="#lifecycle-preview-content"
+				>Preview</button>
 			</div>
 			<div id="lifecycle-write" role="tabpanel" aria-labelledby="lifecycle-write-tab" x-show="!preview">
 				<p class="mt-2 text-sm text-slate-600">Use Slack markdown, such as *bold*, _italic_, ~strikethrough~, or &lt;https://example.com|link&gt;.</p>
+				<p id="lifecycle-error" class="mt-2 text-sm text-red-700" role="alert" hidden :hidden="!invalid">Enter both messages before saving.</p>
 				@messageField("Snapshot begins", "begins", p.Messages.Begins)
 				@messageField("Snapshot closes", "closes", p.Messages.Closes)
 			</div>
@@ -49,8 +79,14 @@ templ lifecycleMessages(p SnapshotSettingsPage) {
 templ messageField(label, name, value string) {
 	<label class="mt-3 block text-sm">
 		{ label }
-		<textarea name={ name } rows="3" required maxlength={ strconv.Itoa(survey.LifecycleMessageLimit) }
-			class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2">{ value }</textarea>
+		<textarea
+			name={ name }
+			rows="3"
+			required
+			:aria-describedby="invalid ? 'lifecycle-error' : null"
+			maxlength={ strconv.Itoa(survey.LifecycleMessageLimit) }
+			class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2"
+		>{ value }</textarea>
 	</label>
 }
 

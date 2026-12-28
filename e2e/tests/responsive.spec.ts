@@ -89,6 +89,8 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
       await fitsViewport(page);
       await view.focus();
       await page.keyboard.press('Tab');
+      await expect(page.getByRole('link', { name: 'Download CSV' })).toBeFocused();
+      await page.keyboard.press('Tab');
       await expect(region).toBeFocused();
       await expect(region).toHaveCSS('outline-style', 'solid');
       const row = region.getByRole('rowheader').first();

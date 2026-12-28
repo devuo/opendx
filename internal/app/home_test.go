@@ -80,13 +80,13 @@ func TestOverviewRunningAndClosed(t *testing.T) {
 	c := admin(t, h)
 	scheduleAndOpen(t, h, c)
 	const earliestClose = "You can close this Snapshot on 16 Jan 2027, after 5 working days"
-	body := overviewContains(t, c, "<title>Overview · opendx</title>", "open until 15 Jan", earliestClose, "Open · 0%", "Experience Index", "Under half", "Previous Snapshot Participation", "Participation down −6 pts since the comparison Snapshot")
+	body := overviewContains(t, c, "<title>Overview · OpenDX</title>", "Responses are due by 15 Jan", earliestClose, "Open · 0%", "Experience Index", "Under half", "Previous Snapshot Participation", "Participation down −6 pts since the comparison Snapshot")
 	if strings.Contains(body, "Close the Snapshot") {
 		t.Error("Needs attention shows a close action before the Snapshot is eligible")
 	}
 	waitForPage(t, c, snapshotSettings, earliestClose)
 	h.Clock.Set(time.Date(2027, 1, 18, 12, 0, 0, 0, time.UTC))
-	overviewContains(t, c, "You can close this Snapshot now. 5 working days have passed.", `href="/settings/snapshot#close"`)
+	overviewContains(t, c, "The Snapshot of 11 Jan is still open. The deadline passed on 15 Jan.", "You can close this Snapshot now. 5 working days have passed.", `href="/settings/snapshot#close"`)
 	if page := c.Get(snapshotSettings + "#close"); !strings.Contains(page.Body, `id="close"`) {
 		t.Error("Snapshot settings is missing the close anchor")
 	}

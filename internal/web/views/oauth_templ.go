@@ -9,8 +9,8 @@ package views
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-// OAuthConsent asks a signed-in Person whether an MCP client may read opendx
-// results as them. destination is where opendx will send them back to.
+// OAuthConsent asks a signed-in Person whether an MCP client may read OpenDX
+// results as them. destination is where OpenDX will send them back to.
 func OAuthConsent(clientName, destination, personName, consent string, admin bool) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -53,7 +53,7 @@ func OAuthConsent(clientName, destination, personName, consent string, admin boo
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</strong> wants to read opendx results as ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</strong> wants to read OpenDX results as ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -66,7 +66,7 @@ func OAuthConsent(clientName, destination, personName, consent string, admin boo
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, ".</p><p class=\"mt-2 text-slate-600\">It will be able to list Snapshots, read published results and describe the Question library, with the same hidden aggregates as the web app. After you approve, opendx sends you back to <span class=\"font-mono text-slate-900\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, ".</p><p class=\"mt-2 text-slate-600\">It will be able to list Snapshots, read published results and describe the Question library, with the same hidden aggregates as the web app. After you approve, OpenDX sends you back to <span class=\"font-mono text-slate-900\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

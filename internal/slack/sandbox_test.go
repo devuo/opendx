@@ -58,7 +58,7 @@ func TestSandboxClientOnlyAllowsTestWorkspaceAndSelectedDMs(t *testing.T) {
 	if err := sandbox.PostMessage(ctx, channel, slack.Message{Text: "rehearsal"}); err != nil {
 		t.Fatal(err)
 	}
-	if sent := s.Messages(); len(sent) != 1 || sent[0].Recipient != "U1" || sent[0].Text != "[opendx QA] rehearsal" {
+	if sent := s.Messages(); len(sent) != 1 || sent[0].Recipient != "U1" || sent[0].Text != "[OpenDX QA] rehearsal" {
 		t.Fatalf("wrong recipients: %v", sent)
 	}
 
@@ -77,7 +77,7 @@ func TestSandboxClientOnlyAllowsTestWorkspaceAndSelectedDMs(t *testing.T) {
 	if err := json.Unmarshal([]byte(requests[len(requests)-1].Body), &body); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(body.Text, "[opendx QA] Test invitation") || len(body.Blocks) == 0 || body.Blocks[0].Type != "section" || body.Blocks[0].Text.Text != "[opendx QA] Test invitation" {
+	if !strings.HasPrefix(body.Text, "[OpenDX QA] Test invitation") || len(body.Blocks) == 0 || body.Blocks[0].Type != "section" || body.Blocks[0].Text.Text != "[OpenDX QA] Test invitation" {
 		t.Fatal("missing QA label on Slack fallback text or Block Kit section")
 	}
 	s.SetPeople([]slack.Person{{ID: "U1", Deactivated: true}})

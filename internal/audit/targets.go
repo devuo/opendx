@@ -41,7 +41,7 @@ func targetReference(change Change) targetRef {
 		if kind != "Nudge" {
 			return targetRef{}
 		}
-	case "Set Admin flag", "Assign Team", "Set Attribute":
+	case "Recover Admin", "Set Admin flag", "Assign Team", "Set Attribute":
 		if kind == "Person" && value != "" {
 			return targetRef{kind: kind, key: value}
 		}

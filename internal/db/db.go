@@ -21,12 +21,12 @@ import (
 // Open opens (creating if needed) the SQLite database at path in WAL mode,
 // applies pending migrations, and returns an ent client over it.
 func Open(ctx context.Context, path string) (*ent.Client, *sql.DB, error) {
-	return OpenBound(ctx, path, "")
+	return OpenBound(ctx, path, "", "")
 }
 
-// OpenBound checks the identity of a test database before applying migrations.
-// An empty binding is valid only for a database without a QA marker.
-func OpenBound(ctx context.Context, path, binding string) (*ent.Client, *sql.DB, error) {
+// OpenBound checks installation and QA identity before migrating. A database
+// with either marker cannot be opened for development or seeded.
+func OpenBound(ctx context.Context, path, workspaceID, qaBinding string) (*ent.Client, *sql.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return nil, nil, fmt.Errorf("create database directory: %w", err)
 	}
@@ -43,7 +43,7 @@ func OpenBound(ctx context.Context, path, binding string) (*ent.Client, *sql.DB,
 		_ = sqldb.Close()
 		return nil, nil, fmt.Errorf("open database: %w", err)
 	}
-	if err := migrateBound(ctx, sqldb, binding); err != nil {
+	if err := migrateBound(ctx, sqldb, workspaceID, qaBinding); err != nil {
 		_ = sqldb.Close()
 		return nil, nil, err
 	}

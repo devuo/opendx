@@ -35,8 +35,8 @@ const (
 // SlackSignIn configures Sign in with Slack (OpenID Connect). It is off when
 // ClientID is empty.
 type SlackSignIn struct {
-	TestWorkspace string
-	TestUsers     []string
+	WorkspaceID string
+	TestUsers   []string
 	// Issuer is the OpenID Connect issuer: https://slack.com in production.
 	Issuer       string
 	ClientID     string
@@ -139,7 +139,7 @@ func (s *server) slackStart(w http.ResponseWriter, r *http.Request) {
 func (s *server) beginSlackSignIn(w http.ResponseWriter, r *http.Request, pending string) {
 	if !s.slack.enabled() {
 		s.renderStatus(w, r, http.StatusServiceUnavailable, views.Message("Sign in with Slack is off",
-			"This opendx has no Slack app configured. Set OPENDX_SLACK_CLIENT_ID and OPENDX_SLACK_CLIENT_SECRET."))
+			"This OpenDX has no Slack app configured. Set OPENDX_SLACK_CLIENT_ID and OPENDX_SLACK_CLIENT_SECRET."))
 		return
 	}
 	_, oauth, err := s.slack.discover(r.Context())
@@ -167,7 +167,7 @@ func (s *server) beginSlackSignIn(w http.ResponseWriter, r *http.Request, pendin
 		SameSite: http.SameSiteLaxMode,
 	})
 	options := []oauth2.AuthCodeOption{oidc.Nonce(nonce)}
-	if team := s.slack.cfg.TestWorkspace; team != "" {
+	if team := s.slack.cfg.WorkspaceID; team != "" {
 		// This only guides workspace selection. The callback still checks
 		// the signed team ID and the test roster.
 		options = append(options, oauth2.SetAuthURLParam("team", team))
@@ -228,7 +228,11 @@ func (s *server) slackCallback(w http.ResponseWriter, r *http.Request) {
 	if id == "" {
 		id = claims.Subject
 	}
-	if cfg := s.slack.cfg; cfg.TestWorkspace != "" && (claims.TeamID != cfg.TestWorkspace || !slices.Contains(cfg.TestUsers, id)) {
+	if team := s.slack.cfg.WorkspaceID; team != "" && claims.TeamID != team {
+		refuse("access_denied", "Account outside the configured Slack workspace.", http.StatusForbidden, views.Message("You can't sign in", "Choose an account from the configured Slack workspace."))
+		return
+	}
+	if roster := s.slack.cfg.TestUsers; len(roster) > 0 && !slices.Contains(roster, id) {
 		refuse("access_denied", "Account outside the test workspace roster.", http.StatusForbidden, views.Message("You can't sign in", "Choose an account from the Slack test workspace roster."))
 		return
 	}
@@ -237,8 +241,8 @@ func (s *server) slackCallback(w http.ResponseWriter, r *http.Request) {
 	})
 	switch {
 	case errors.Is(err, people.ErrNotAPerson):
-		refuse("access_denied", "This Slack account isn't one of the People in this opendx organization.", http.StatusForbidden,
-			views.Message("You can't sign in", "Your Slack account isn't one of the People in this opendx organization."))
+		refuse("access_denied", "This Slack account isn't one of the People in this OpenDX organization.", http.StatusForbidden,
+			views.Message("You can't sign in", "Your Slack account isn't one of the People in this OpenDX organization."))
 		return
 	case errors.Is(err, people.ErrDeactivated):
 		refuse("access_denied", "This Slack account has been deactivated.", http.StatusForbidden,
@@ -246,8 +250,8 @@ func (s *server) slackCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	case err != nil && pending != "":
 		s.Logger.ErrorContext(r.Context(), "Sign in with Slack failed", "error", err)
-		s.failAuthorization(w, r, pending, "server_error", "opendx couldn't sign the Person in.", http.StatusInternalServerError,
-			views.Message("Something went wrong", "opendx couldn't sign you in. Please try again."))
+		s.failAuthorization(w, r, pending, "server_error", "OpenDX couldn't sign the Person in.", http.StatusInternalServerError,
+			views.Message("Something went wrong", "OpenDX couldn't sign you in. Please try again."))
 		return
 	case err != nil:
 		s.serverError(w, r, err)
@@ -258,7 +262,7 @@ func (s *server) slackCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.Logger.InfoContext(r.Context(), "signed in with Slack")
-	s.sessions.set(w, p.SlackUserID)
+	s.sessions.set(w, p)
 	next := "/"
 	if len(fields) == 4 {
 		next = fields[3]

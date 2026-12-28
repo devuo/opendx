@@ -89,9 +89,10 @@ func (s *Service) ScheduleNudge(ctx context.Context, now time.Time, day, sender,
 		if exists {
 			return ErrNudgeDuplicate
 		}
+		// The planner reserves a single local-day slot for every scheduled DM,
+		// including reminders combined with Admin or Team lead updates.
 		started, err := tx.NotificationDelivery.Query().Where(
-			notificationdelivery.SnapshotIDEQ(open.ID), notificationdelivery.LocalDayEQ(day),
-			notificationdelivery.KindIn(notificationdelivery.KindReminder, notificationdelivery.KindNudge)).Exist(ctx)
+			notificationdelivery.SnapshotIDEQ(open.ID), notificationdelivery.LocalDayEQ(day)).Exist(ctx)
 		if err != nil {
 			return err
 		}

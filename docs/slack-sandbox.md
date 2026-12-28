@@ -8,12 +8,12 @@ Start with `make sim` or `make e2e`. Both use a local directory, clock, sign-in 
 go test ./internal/app -run 'Test(SlackSandbox|SandboxRehearsal)' -count=1
 ```
 
-For a live rehearsal, use a dedicated [Slack developer sandbox](https://docs.slack.dev/tools/developer-sandboxes/) and a separate Slack app. In the [Developer Program](https://api.slack.com/developer-program), sign in, create a free sandbox named **opendx QA** and choose an empty sandbox for interactive accounts. The seven-user template fills all eight Basic member slots with the owner and demo profiles. Basic has no guest slots. Use the template only for directory and delivery checks. Check the expiration date. Record the workspace ID and copy member IDs from profiles. Confirm which accounts can actually sign in and open DMs. A sample directory entry alone does not establish access to a browser session. For an end-to-end run, use at least three authorized, independently accessible accounts. Keep additional identities in the simulator until access is arranged.
+For a live rehearsal, use a dedicated [Slack developer sandbox](https://docs.slack.dev/tools/developer-sandboxes/) and a separate Slack app. In the [Developer Program](https://api.slack.com/developer-program), sign in, create a free sandbox named **OpenDX QA** and choose an empty sandbox for interactive accounts. The seven-user template fills all eight Basic member slots with the owner and demo profiles. Basic has no guest slots. Use the template only for directory and delivery checks. Check the expiration date. Record the workspace ID and copy member IDs from profiles. Confirm which accounts can actually sign in and open DMs. A sample directory entry alone does not establish access to a browser session. For an end-to-end run, use at least three authorized, independently accessible accounts. Keep additional identities in the simulator until access is arranged.
 
 ## Isolate the installation
 
-1. Choose a dedicated HTTPS origin and a private, empty data directory. Use one opendx process. Keep the metrics port private.
-2. Create a Slack app from [the manifest](../slack-manifest.yaml) in the sandbox. Change the app name and bot display name to **opendx QA**. Replace `https://YOUR-OPENDX-URL` with that origin, keeping `/auth/slack/callback`. Review the scopes and install in the sandbox only. Keep the bot installation separate from [Sign in with Slack](https://docs.slack.dev/authentication/sign-in-with-slack/). opendx requests openid, email and profile when a Person signs in. Adding them to the installation request conflicts with bot scopes.
+1. Choose a dedicated HTTPS origin and a private, empty data directory. Use one OpenDX process. Keep the metrics port private.
+2. Create a Slack app from [the manifest](../slack-manifest.yaml) in the sandbox. Change the app name and bot display name to **OpenDX QA**. Replace `https://YOUR-OPENDX-URL` with that origin, keeping `/auth/slack/callback`. Review the scopes and install in the sandbox only. Keep the bot installation separate from [Sign in with Slack](https://docs.slack.dev/authentication/sign-in-with-slack/). OpenDX requests openid, email and profile when a Person signs in. Adding them to the installation request conflicts with bot scopes.
 3. Inject the following variables through the test deployment's secret manager. Keep credentials, authorization codes and session cookies out of source control, chat and logs.
 
 | Variable | Value |
@@ -30,7 +30,7 @@ For a live rehearsal, use a dedicated [Slack developer sandbox](https://docs.sla
 
 Run `opendx sandbox-check` first. It calls `auth.test` and `users.list`, checks the bot, workspace ID and active roster (excluding pending invitations flagged by Slack as `is_invited_user`), and opens no database or DM. It cannot certify that this is a sandbox, prove who controls a user, validate the OAuth secret, test write scopes or verify HTTPS routing. Check the workspace in the portal independently.
 
-Only start `opendx serve` after authorizing the roster and test messages. The scheduler processes due work at startup. The database is bound to the workspace and sorted roster on first setup. Restarts verify this binding before migrations. For a different roster or workspace, choose a fresh directory and session secret. Keep the old directory private. QA refuses seeding and dev login. It limits sync and sign-in to the roster, checks the workspace on sign-in, and labels test messages with **[opendx QA]**.
+Only start `opendx serve` after authorizing the roster and test messages. The scheduler processes due work at startup. The database is bound to the workspace and sorted roster on first setup. Restarts verify this binding before migrations. For a different roster or workspace, choose a fresh directory and session secret. Keep the old directory private. QA refuses seeding and dev login. It limits sync and sign-in to the roster, checks the workspace on sign-in, and labels test messages with **[OpenDX QA]**.
 
 ## Live acceptance checks
 
@@ -80,7 +80,7 @@ The picker at `/qa` is mounted only by the temporary HTTPS test server in
 `opendx serve` nor a production binary built with the tag contains that handler.
 The page offers OPENDX1 (test Admin), OPENDX2 and OPENDX3 in roster order. A
 same-origin POST sets only the local simulator's short-lived identity choice
-and starts opendx's normal OIDC callback flow. Use a private test machine.
+and starts OpenDX's normal OIDC callback flow. Use a private test machine.
 
 For Linux, install the locked dependencies with `npm ci --prefix e2e` and provide Chromium
 at `/usr/bin/chromium`. Run from the repository root on Linux. No Slack
@@ -95,7 +95,7 @@ after `-hybrid-send` in the live command. This replaces the HTTP submissions
 in that run. It does not require an additional run or a Slack browser session.
 Do not run both live commands for the same rehearsal.
 
-The browser uses one fresh context, no Slack token, one local opendx origin and
+The browser uses one fresh context, no Slack token, one local OpenDX origin and
 the local sign-in simulator. The test checks two pre-publication denials,
 submits all three Responses, then returns to the first two identities to
 verify the same privacy threshold for every viewer. The Go harness checks
@@ -122,17 +122,17 @@ Chromium stores its own sessions under Library/Application Support/opendx/Slack 
 in the current user's home directory. Keep that folder private. No Slack
 session is exported into the repository. Treat profiles as local credentials.
 The profile launcher does not send invitations, submit Responses or validate
-OAuth. A real login rehearsal also needs an accessible HTTPS opendx server with
+OAuth. A real login rehearsal also needs an accessible HTTPS OpenDX server with
 a matching redirect URL, an authorized test roster and a fresh Snapshot.
 The plain-text messages from the hybrid rehearsal contain no working links.
 
 ### Follow the invitation and results buttons in three profiles
 
-The tagged Go tests start one temporary opendx server with a fresh QA database.
+The tagged Go tests start one temporary OpenDX server with a fresh QA database.
 They sync the roster, reject scheduling with only two eligible People, assign
 the third, and schedule a two-week Snapshot starting on the current UTC
 week's Monday. A single scheduler tick opens it. The browser signs out of
-opendx before following each invitation and each results button. The Slack
+OpenDX before following each invitation and each results button. The Slack
 session stays in its own profile. The test expects two pre-close 404s,
 automatic close on the third Response, three confirmed messages of each
 kind, and Hidden for both the score and count of the Driver with just two

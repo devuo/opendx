@@ -17,7 +17,7 @@ import (
 	"github.com/devuo/opendx/internal/scoring"
 )
 
-var ErrSnapshotSchedule = errors.New("Choose a Monday send date and a window of 1 or 2 weeks.")
+var ErrSnapshotSchedule = errors.New("Choose a Monday send date on or after today (UTC) and a window of 1 or 2 weeks.")
 
 const SnapshotDateLayout = time.DateOnly
 
@@ -56,9 +56,9 @@ func (s *Service) DraftTiming(ctx context.Context, now time.Time) (*SnapshotTimi
 	return &timing, nil
 }
 
-func (s *Service) ScheduleSnapshot(ctx context.Context, date string, weeks int) error {
+func (s *Service) ScheduleSnapshot(ctx context.Context, date string, weeks int, now time.Time) error {
 	sendDate, err := time.Parse(SnapshotDateLayout, date)
-	if err != nil || sendDate.Weekday() != time.Monday || weeks < 1 || weeks > 2 {
+	if err != nil || sendDate.Weekday() != time.Monday || sendDate.Before(calendarDay(now)) || weeks < 1 || weeks > 2 {
 		return ErrSnapshotSchedule
 	}
 	return s.withTx(ctx, func(tx *ent.Tx) error {
@@ -99,6 +99,11 @@ func (s *Service) OpenDueSnapshot(ctx context.Context, now time.Time) error {
 		}
 		if err != nil {
 			return err
+		}
+		// Downtime or an earlier Open Snapshot can consume the whole window.
+		// Never invite Respondents to a Snapshot whose deadline has passed.
+		if calendarDay(now).After(SnapshotDeadline(row.SendDate, row.Weeks)) {
+			return row.Update().SetRescheduleRequired(true).Exec(ctx)
 		}
 		population, err := snapshotPopulation(ctx, tx.Client())
 		if err != nil {

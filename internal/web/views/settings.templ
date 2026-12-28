@@ -3,9 +3,9 @@ package views
 import (
 	"strconv"
 
+	"github.com/devuo/opendx/internal/ent"
+	"github.com/devuo/opendx/internal/notification"
 	"github.com/devuo/opendx/internal/survey"
- "github.com/devuo/opendx/internal/notification"
- "github.com/devuo/opendx/internal/ent"
 )
 
 // The two ways the Driver list can be shown.
@@ -25,17 +25,21 @@ type SnapshotSettingsPage struct {
 	Shell            Shell
 	OrganizationName string
 	// View is ViewCompact or ViewDetailed.
-	View    string
-	Drivers []survey.Driver
-	CSATItems []survey.CSATItem
-	Workflows []survey.Workflow
- Timing *survey.SnapshotTiming
- Scheduled bool
- Eligibility survey.Eligibility
- Latest *survey.FrozenSnapshot
- Messages survey.LifecycleMessages
- Reminders notification.Settings
- Senders []*ent.Person
+	View          string
+	Drivers       []survey.Driver
+	CSATItems     []survey.CSATItem
+	Workflows     []survey.Workflow
+	Timing        *survey.SnapshotTiming
+	Scheduled     bool
+	ScheduleError string
+	SendDate      string
+	Weeks         int
+	Today         string
+	Eligibility   survey.Eligibility
+	Latest        *survey.FrozenSnapshot
+	Messages      survey.LifecycleMessages
+	Reminders     notification.Settings
+	Senders       []*ent.Person
 }
 
 func (p SnapshotSettingsPage) selectedCount() int {
@@ -76,7 +80,7 @@ templ SnapshotSettings(p SnapshotSettingsPage) {
 			@frozenSnapshot(p.Latest, p.View)
 		}
 		@lifecycleMessages(p)
-        @reminderSettings(p)
+		@reminderSettings(p)
 		@organizationSection(p)
 		@driversSection(p)
 		@csatSection(p)
@@ -98,7 +102,7 @@ templ organizationSection(p SnapshotSettingsPage) {
 				type="text"
 				value={ p.OrganizationName }
 				placeholder="Acme"
-				class="w-64 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+				class="w-64 min-w-0 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
 			/>
 			<button type="submit" class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-100">Save</button>
 		</form>
@@ -152,7 +156,7 @@ templ viewLink(current, view, label string) {
 }
 
 templ driverRow(view string, d survey.Driver) {
-	<li class="group relative px-4 py-3 focus-within:bg-slate-50 hover:bg-slate-50">
+	<li class="group relative px-4 py-3 focus-within:bg-slate-50 hover:bg-slate-50" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @focusin="dismissed = false" @mouseenter="dismissed = false">
 		<label class="flex cursor-pointer items-start gap-3">
 			<input
 				type="checkbox"
@@ -181,7 +185,8 @@ templ driverTooltip(d survey.Driver) {
 	<div
 		id={ "tip-" + d.Key }
 		role="tooltip"
-		class="invisible absolute top-full left-10 z-10 mt-1 w-96 max-w-[90vw] rounded-md border border-slate-200 bg-white p-3 text-sm opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+		x-show="!dismissed"
+		class="invisible absolute top-full left-0 z-10 mt-1 w-96 max-w-full [overflow-wrap:anywhere] rounded-md border border-slate-200 bg-white p-3 text-sm opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
 	>
 		<p class="font-medium text-slate-900">{ d.SurveyItem }</p>
 		<p class="mt-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Options</p>
@@ -208,19 +213,19 @@ templ snapshotSchedule(p SnapshotSettingsPage) {
 			@successNotice("Snapshot scheduled.")
 		}
 		if p.Timing != nil && p.Timing.RescheduleRequired {
-			<p role="alert" class="mt-2 font-medium text-amber-800">Reschedule required · The Draft was paused because fewer than 3 People were eligible on the send date. Choose a new Monday to send it.</p>
+			<p role="alert" class="mt-2 font-medium text-amber-800">Reschedule required · The response window elapsed or fewer than 3 People were eligible. Choose a new Monday to send it.</p>
 		} else if p.Timing != nil {
 			<p>Draft · { strconv.Itoa(p.Timing.DaysRemaining) } days remaining</p>
 			<p>Deadline: { p.Timing.Deadline.Format(survey.SnapshotDateLayout) } (Friday, through the end of the day UTC)</p>
 		}
 		<p class="mt-3 text-sm text-slate-700">
 			<strong>{ strconv.Itoa(p.Eligibility.Eligible) } eligible</strong>
-			<span> · { strconv.Itoa(p.Eligibility.WithoutTeam) } active without a Team</span>
+			<span>· { strconv.Itoa(p.Eligibility.WithoutTeam) } active without a Team</span>
 			if p.Eligibility.WithoutTeam > 0 {
 				<a class={ linkClass } href="/admin/people?team=none">Review People</a>
 			}
 		</p>
-		if !p.Eligibility.CanSchedule {
+		if !p.Eligibility.CanSchedule && p.ScheduleError == "" {
 			<p class="mt-2 text-sm text-amber-800" role="alert">{ survey.ErrInsufficientPopulation.Error() }</p>
 		}
 		if len(p.Eligibility.SmallTeams) > 0 {
@@ -234,13 +239,22 @@ templ snapshotSchedule(p SnapshotSettingsPage) {
 				</ul>
 			</details>
 		}
+		if p.ScheduleError != "" {
+			@formError("schedule-error", p.ScheduleError)
+		}
 		<form method="post" action="/settings/snapshot/schedule" class="mt-3 flex flex-wrap items-end gap-3">
 			<input type="hidden" name="view" value={ p.View }/>
 			<label class="text-sm">
 				Send date (Monday, UTC)
-				<input class="block rounded-md border border-slate-300 px-3 py-1.5" required type="date" name="send_date"
-					if p.Timing != nil && !p.Timing.RescheduleRequired {
-						value={ p.Timing.SendDate.Format(survey.SnapshotDateLayout) }
+				<input
+					class="block rounded-md border border-slate-300 px-3 py-1.5"
+					required
+					type="date"
+					name="send_date"
+					min={ p.Today }
+					value={ p.SendDate }
+					if p.ScheduleError != "" {
+						aria-describedby="schedule-error"
 					}
 				/>
 			</label>
@@ -248,7 +262,7 @@ templ snapshotSchedule(p SnapshotSettingsPage) {
 				Response window
 				<select class="block rounded-md border border-slate-300 px-3 py-1.5" name="weeks">
 					<option value="1">1 week</option>
-					<option value="2" selected?={ p.Timing != nil && p.Timing.Weeks == 2 }>2 weeks</option>
+					<option value="2" selected?={ p.Weeks == 2 }>2 weeks</option>
 				</select>
 			</label>
 			<button disabled?={ !p.Eligibility.CanSchedule } class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">Save schedule</button>
@@ -279,10 +293,23 @@ templ frozenSnapshot(s *survey.FrozenSnapshot, view string) {
 					@snapshotParticipationRow(team.Name, &team.ResponseCount)
 				}
 			</ul>
-			<form id="close" class="mt-3" method="post" action={ "/settings/snapshot/" + strconv.Itoa(s.ID) + "/close" }>
+			<form id="close" x-data class="mt-3 scroll-mt-20" method="post" action={ "/settings/snapshot/" + strconv.Itoa(s.ID) + "/close" }>
 				<input type="hidden" name="view" value={ view }/>
-				<button type="submit" disabled?={ !s.CanClose() } class="rounded-md border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50">Close Snapshot</button>
+				<button type="button" aria-haspopup="dialog" @click="$refs.publish.showModal()" disabled?={ !s.CanClose() } class="rounded-md border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50">Close Snapshot</button>
 				<p class="mt-1 text-sm text-slate-600">{ closeAvailability(s) }</p>
+				if s.CanClose() {
+					<dialog x-ref="publish" aria-labelledby="close-title" aria-describedby="close-impact" class="m-auto w-full max-w-sm rounded-xl bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-900/50">
+						<h3 id="close-title" class="text-lg font-semibold">Close this Snapshot?</h3>
+						<p id="close-impact" class="mt-2 text-sm text-slate-700">
+							{ strconv.Itoa(s.Responses.Total - s.Responses.Finished) } of { strconv.Itoa(s.Responses.Total) } Responses outstanding.
+							Closing stops submissions, publishes results and triggers Slack notifications. You cannot reopen this Snapshot.
+						</p>
+						<div class="mt-5 flex flex-wrap justify-end gap-2">
+							<button type="button" class={ secondaryButton } autofocus @click="$refs.publish.close()">Cancel</button>
+							<button type="submit" class={ primaryButton }>Close and publish</button>
+						</div>
+					</dialog>
+				}
 			</form>
 		}
 		<details class="mt-3">
@@ -384,7 +411,7 @@ templ workflowsSection(p SnapshotSettingsPage) {
 }
 
 templ workflowRow(view string, w survey.Workflow) {
-	<li data-workflow={ w.Key } class="group relative px-4 py-3 focus-within:bg-slate-50 hover:bg-slate-50">
+	<li data-workflow={ w.Key } class="group relative px-4 py-3 focus-within:bg-slate-50 hover:bg-slate-50" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @focusin="dismissed = false" @mouseenter="dismissed = false">
 		<label class="flex cursor-pointer items-start gap-3">
 			<input
 				type="checkbox"
@@ -416,7 +443,8 @@ templ workflowTooltip(w survey.Workflow) {
 	<div
 		id={ "workflow-tip-" + w.Key }
 		role="tooltip"
-		class="invisible absolute top-full left-10 z-10 mt-1 w-96 max-w-[90vw] rounded-md border border-slate-200 bg-white p-3 text-sm opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+		x-show="!dismissed"
+		class="invisible absolute top-full left-0 z-10 mt-1 w-96 max-w-full [overflow-wrap:anywhere] rounded-md border border-slate-200 bg-white p-3 text-sm opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
 	>
 		<p class="font-medium text-slate-900">{ w.SurveyItem }</p>
 		<p class="mt-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Options ({ w.Unit })</p>

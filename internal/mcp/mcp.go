@@ -65,8 +65,8 @@ const adminAccessKey = "opendx_admin_access"
 
 // Handler returns the MCP endpoint's HTTP handler.
 func Handler(o Options) http.Handler {
-	server := sdk.NewServer(&sdk.Implementation{Name: "opendx", Title: "opendx developer experience results", Version: "1"}, &sdk.ServerOptions{
-		Instructions: "opendx holds an organization's developer-experience survey results. Results come from closed Snapshots only, " +
+	server := sdk.NewServer(&sdk.Implementation{Name: "opendx", Title: "OpenDX developer experience results", Version: "1"}, &sdk.ServerOptions{
+		Instructions: "OpenDX holds an organization's developer-experience survey results. Results come from closed Snapshots only, " +
 			"and any aggregate covering fewer than 3 Responses is hidden. Call describe_question_library to explain what a score means. " +
 			"Admins can also manage Teams, People, the Question library and Snapshots; tools that change something are recorded in the audit log, " +
 			"and delete_team and close_snapshot need confirm: true, so ask the user before passing it.",

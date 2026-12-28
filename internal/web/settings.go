@@ -28,6 +28,10 @@ func settingsURL(view string) string {
 }
 
 func (s *server) snapshotSettings(w http.ResponseWriter, r *http.Request, p *ent.Person) {
+	s.renderSnapshotSettings(w, r, p, "")
+}
+
+func (s *server) renderSnapshotSettings(w http.ResponseWriter, r *http.Request, p *ent.Person, scheduleError string) {
 	ctx := r.Context()
 	org, err := s.Survey.OrganizationName(ctx)
 	if err != nil {
@@ -79,15 +83,31 @@ func (s *server) snapshotSettings(w http.ResponseWriter, r *http.Request, p *ent
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, views.SnapshotSettings(views.SnapshotSettingsPage{
+	status := http.StatusOK
+	view := r.URL.Query().Get("view")
+	var sendDate string
+	var weeks int
+	if timing != nil && !timing.RescheduleRequired {
+		sendDate = timing.SendDate.Format(survey.SnapshotDateLayout)
+		weeks = timing.Weeks
+	}
+	if scheduleError != "" {
+		status = http.StatusBadRequest
+		view = r.PostFormValue("view")
+		sendDate = r.PostFormValue("send_date")
+		weeks, _ = strconv.Atoi(r.PostFormValue("weeks"))
+	}
+	s.renderStatus(w, r, status, views.SnapshotSettings(views.SnapshotSettingsPage{
+		ScheduleError: scheduleError, SendDate: sendDate, Weeks: weeks,
+		Today:            s.Clock.Now().UTC().Format(survey.SnapshotDateLayout),
 		Shell:            s.shell(r, p, views.SectionSnapshot),
 		OrganizationName: org,
-		View:             listView(r.URL.Query().Get("view")),
+		View:             listView(view),
 		Drivers:          drivers,
 		CSATItems:        csat,
 		Workflows:        workflows,
 		Timing:           timing,
-		Scheduled:        r.URL.Query().Get("scheduled") == "1",
+		Scheduled:        status == http.StatusOK && r.URL.Query().Get("scheduled") == "1",
 		Eligibility:      eligibility,
 		Latest:           latest,
 		Messages:         messages,
@@ -140,12 +160,12 @@ func (s *server) setOrganizationName(w http.ResponseWriter, r *http.Request, _ *
 	http.Redirect(w, r, settingsURL(listView(r.PostFormValue("view"))), http.StatusSeeOther)
 }
 
-func (s *server) scheduleSnapshot(w http.ResponseWriter, r *http.Request, _ *ent.Person) {
+func (s *server) scheduleSnapshot(w http.ResponseWriter, r *http.Request, p *ent.Person) {
 	weeks, _ := strconv.Atoi(r.PostFormValue("weeks"))
-	err := s.Survey.ScheduleSnapshot(r.Context(), r.PostFormValue("send_date"), weeks)
+	err := s.Survey.ScheduleSnapshot(r.Context(), r.PostFormValue("send_date"), weeks, s.Clock.Now())
 	switch {
 	case errors.Is(err, survey.ErrSnapshotSchedule), errors.Is(err, survey.ErrInsufficientPopulation):
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		s.renderSnapshotSettings(w, r, p, err.Error())
 	case err != nil:
 		s.serverError(w, r, err)
 	default:

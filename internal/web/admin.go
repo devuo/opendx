@@ -97,8 +97,7 @@ func (s *server) setAdmin(w http.ResponseWriter, r *http.Request, admin *ent.Per
 		http.Error(w, "no Person with that Slack user ID", http.StatusNotFound)
 		return
 	case errors.Is(err, people.ErrLastAdmin):
-		s.renderStatus(w, r, http.StatusConflict, views.Message("Can't remove the last Admin",
-			"Make someone else an Admin first, so opendx always has one."))
+		s.renderStatus(w, r, http.StatusConflict, views.StatusPage("teams", "Can't remove the last Admin", "Make someone else an Admin first, so OpenDX always has one.", "/admin/people", "Back to People"))
 		return
 	case err != nil:
 		s.serverError(w, r, err)
@@ -107,6 +106,10 @@ func (s *server) setAdmin(w http.ResponseWriter, r *http.Request, admin *ent.Per
 	audit.AfterCommit(r.Context(), func() {
 		s.Logger.InfoContext(r.Context(), "Admin flag changed", "by", admin.SlackUserID, "slack_user_id", target, "admin", flag)
 	})
+	if target == admin.SlackUserID && !flag {
+		http.Redirect(w, r, "/?role=member", http.StatusSeeOther)
+		return
+	}
 	http.Redirect(w, r, "/admin/people", http.StatusSeeOther)
 }
 

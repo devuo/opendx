@@ -67,9 +67,9 @@ func qaPicker(next http.Handler, base string, ids []string) http.Handler {
 		switch r.Method {
 		case "GET":
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			io.WriteString(w, `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>opendx QA · Identity</title>
+			io.WriteString(w, `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>OpenDX QA · Identity</title>
 <style>body{background:#f5f6fb;color:#17233c;font:16px/1.5 system-ui;margin:12vh auto;padding:1rem;max-width:28rem}main{background:white;border:1px solid #dfe3ef;border-radius:20px;padding:2rem}b{color:#5145ca}h1{font-size:1.55rem}button{border:1px solid #bcc4de;background:white;border-radius:10px;padding:1rem;width:100%;margin-top:.6rem;font:bold 1rem system-ui;cursor:pointer;color:#342b95}button:hover,button:focus-visible{background:#ecebff}</style>
-<main><b>opendx / QA</b><h1>Choose a test identity</h1><p>Simulated sign-in. OPENDX1 is the test Admin. Switching replaces the current opendx session.</p><form method="post" action="/qa"><button name="identity" value="1">OPENDX1</button><button name="identity" value="2">OPENDX2</button><button name="identity" value="3">OPENDX3</button></form></main></html>`)
+<main><b>OpenDX / QA</b><h1>Choose a test identity</h1><p>Simulated sign-in. OPENDX1 is the test Admin. Switching replaces the current OpenDX session.</p><form method="post" action="/qa"><button name="identity" value="1">OPENDX1</button><button name="identity" value="2">OPENDX2</button><button name="identity" value="3">OPENDX3</button></form></main></html>`)
 		case "POST":
 			if r.Header.Get("Origin") != base {
 				w.WriteHeader(403)

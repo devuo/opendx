@@ -209,7 +209,7 @@ func (s *server) devLoginPage(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) devLogin(w http.ResponseWriter, r *http.Request) {
 	id := r.PostFormValue("slack_user_id")
-	_, err := s.People.Active(r.Context(), id)
+	p, err := s.People.Active(r.Context(), id)
 	switch {
 	case errors.Is(err, people.ErrNotAPerson), errors.Is(err, people.ErrDeactivated):
 		http.Error(w, "no active Person with that Slack user ID", http.StatusBadRequest)
@@ -218,19 +218,19 @@ func (s *server) devLogin(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.sessions.set(w, id)
+	s.sessions.set(w, p)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 // currentPerson returns the signed-in Person, or nil. A Person deactivated
 // in Slack since signing in is no longer signed in.
 func (s *server) currentPerson(r *http.Request) *ent.Person {
-	id := s.sessions.get(r)
+	id, version := s.sessions.get(r)
 	if id == "" {
 		return nil
 	}
 	p, err := s.People.Active(r.Context(), id)
-	if err != nil {
+	if err != nil || activation(p) != version {
 		return nil
 	}
 	return p

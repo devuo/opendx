@@ -3,7 +3,6 @@ package slack
 import (
 	"context"
 	"errors"
-	"fmt"
 	"regexp"
 	"sync"
 )
@@ -39,19 +38,12 @@ func (a *WebAPI) Sandbox(ctx context.Context, workspace string, users []string) 
 		}
 		client.users[id] = true
 	}
-	var auth struct {
-		apiResponse
-		TeamID string `json:"team_id"`
-		BotID  string `json:"bot_id"`
+	id, err := a.BotWorkspace(ctx)
+	if err != nil {
+		return nil, err
 	}
-	if err := a.call(ctx, "auth.test", nil, struct{}{}, &auth, nil); err != nil {
-		return nil, fmt.Errorf("verify Slack test workspace: %w", err)
-	}
-	if auth.TeamID != workspace {
+	if id != workspace {
 		return nil, errors.New("bot token does not match the test workspace")
-	}
-	if !botID.MatchString(auth.BotID) {
-		return nil, errors.New("Slack test credentials must identify a bot")
 	}
 	if _, err := client.ListPeople(ctx); err != nil {
 		return nil, err
@@ -120,6 +112,6 @@ func (s *SandboxClient) PostMessage(ctx context.Context, channel string, message
 	if !allowed {
 		return errors.New("channel outside Slack test roster")
 	}
-	message.Text = "[opendx QA] " + message.Text
+	message.Text = "[OpenDX QA] " + message.Text
 	return s.api.PostMessage(ctx, channel, message)
 }

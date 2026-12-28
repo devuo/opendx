@@ -37,13 +37,13 @@ templ csatSection(p SnapshotSettingsPage) {
 		</form>
 		<form method="post" action="/settings/snapshot/csat/new" class="mt-6 flex flex-wrap items-end gap-3">
 			<input type="hidden" name="view" value={ p.View }/>
-			<label class="text-sm">
+			<label class="min-w-0 max-w-full text-sm">
 				Name
-				<input type="text" name="name" required class="block w-64 rounded-md border border-slate-300 px-3 py-1.5"/>
+				<input type="text" name="name" required class="block w-64 max-w-full rounded-md border border-slate-300 px-3 py-1.5"/>
 			</label>
-			<label class="text-sm">
+			<label class="min-w-0 max-w-full text-sm">
 				Description
-				<input type="text" name="description" class="block w-80 rounded-md border border-slate-300 px-3 py-1.5"/>
+				<input type="text" name="description" class="block w-80 max-w-full rounded-md border border-slate-300 px-3 py-1.5"/>
 			</label>
 			<button type="submit" class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-100">Add CSAT item</button>
 		</form>
@@ -51,7 +51,7 @@ templ csatSection(p SnapshotSettingsPage) {
 }
 
 templ CSATAudience(sh Shell, e survey.AudienceEditor) {
-	@AppShell(sh, e.Item.Name + " · Audience") {
+	@AppShell(sh, e.Item.Name+" · Audience") {
 		<p class="text-sm"><a href="/settings/snapshot" class={ linkClass }>← Snapshot settings</a></p>
 		<h1 class="mt-2 text-2xl font-semibold tracking-tight">Audience for { e.Item.Name }</h1>
 		<p class="mt-1 text-sm text-slate-600">Current Audience: { e.Item.AudienceLabel }</p>

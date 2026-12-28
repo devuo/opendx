@@ -1,0 +1,9 @@
+package views
+
+templ commentAudience(teamName string) {
+	if teamName != "" {
+		<p class="mt-2 text-sm text-slate-600">Limited Comments are visible to current members of <strong>{ teamName }</strong> (your Team when the Snapshot opened) and its current parent Team. The audience can change as people or Teams move.</p>
+	} else {
+		<p class="mt-2 text-sm text-slate-600">Limited Comments are visible to current members of your Team at Snapshot opening and its current parent Team.</p>
+	}
+}

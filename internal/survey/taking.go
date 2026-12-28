@@ -30,6 +30,7 @@ var (
 
 type SurveyProgress struct {
 	SnapshotID       int
+	TeamName         string
 	Done             bool
 	Drivers          []schema.SnapshotQuestion
 	Ratings          map[string]int
@@ -61,7 +62,7 @@ func (s *Service) Progress(ctx context.Context, personID, snapshotID int) (Surve
 	}
 	csat := csatFor(row)
 	return SurveyProgress{
-		SnapshotID: row.SnapshotID, Drivers: driversFor(row), Ratings: row.DraftDriverRatings, RatingsSaved: ratingsSaved(row),
+		SnapshotID: row.SnapshotID, TeamName: row.TeamName, Drivers: driversFor(row), Ratings: row.DraftDriverRatings, RatingsSaved: ratingsSaved(row),
 		Attributes: attributeQuestions(row.Edges.Snapshot), AttributeAnswers: row.DraftAttributes,
 		Votes: row.DraftDriverVotes, Outcomes: outcomesFor(row), OutcomeAnswers: row.DraftOutcomeAnswers,
 		Workflows: questionsFor(row, "workflow"),

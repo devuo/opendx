@@ -14,6 +14,7 @@ type HomePage struct {
 	// Shell is the app shell around Overview. Its Viewer is nil when
 	// signed out.
 	Shell
+	AdminRemoved       bool
 	DevLogin           bool
 	Outbox             bool
 	Today              time.Time

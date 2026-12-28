@@ -48,7 +48,7 @@ templ DevLogin(people []LoginOption) {
 
 templ SlackOutbox(deliveries []slack.Delivery) {
 	@layout("Slack outbox") {
-		<a class="text-indigo-600 underline" href="/">Back to opendx</a>
+		<a class="text-indigo-600 underline" href="/">Back to OpenDX</a>
 		<h1 class="mt-4 text-2xl font-semibold">Slack outbox</h1>
 		if len(deliveries) == 0 {
 			<p class="mt-4 text-slate-600">No messages yet.</p>
@@ -73,13 +73,13 @@ templ SlackOutbox(deliveries []slack.Delivery) {
 
 templ Login(slack bool, devLogin bool, slackURL string) {
 	@brandLayout("Sign in") {
-		<h1 class="text-2xl font-semibold tracking-tight">Sign in to opendx</h1>
+		<h1 class="text-2xl font-semibold tracking-tight">Sign in to OpenDX</h1>
 		if slack {
 			<p class="mt-6">
 				<a href={ slackURL } class="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700">Sign in with Slack</a>
 			</p>
 		} else {
-			<p class="mt-6 text-slate-600">Sign in with Slack isn't set up for this opendx yet.</p>
+			<p class="mt-6 text-slate-600">Sign in with Slack isn't set up for this OpenDX yet.</p>
 		}
 		if devLogin {
 			<p class="mt-4"><a href="/dev/login" class="text-indigo-600 underline hover:text-indigo-800">Dev login</a></p>
@@ -93,7 +93,7 @@ templ Message(title, text string) {
 	@brandLayout(title) {
 		<h1 class="text-2xl font-semibold tracking-tight">{ title }</h1>
 		<p class="mt-4 text-slate-600">{ text }</p>
-		<p class="mt-6"><a href="/" class="text-indigo-600 underline hover:text-indigo-800">Back to opendx</a></p>
+		<p class="mt-6"><a href="/" class="text-indigo-600 underline hover:text-indigo-800">Back to OpenDX</a></p>
 	}
 }
 
@@ -127,17 +127,31 @@ templ AdminPeople(sh Shell, people []PersonRow, noTeam, synced bool) {
 				<h1 class="text-xl font-semibold tracking-tight text-slate-900">People</h1>
 				<p class="mt-0.5 text-sm text-slate-500">Admins can change settings, Teams, People, Snapshots and Nudges. Everyone else can only read published results.</p>
 			</div>
-			<form method="post" action="/admin/people/sync">
-				<button type="submit" class={ secondaryButton }>Sync now</button>
-			</form>
 		</div>
 		if synced {
 			@successNotice("People synced from Slack.")
 		}
-		<nav aria-label="Filter People by Team" class="mb-4 flex gap-4 text-sm">
-			<a href="/admin/people" class={ linkClass, templ.KV("font-semibold underline", !noTeam) } if !noTeam { aria-current="page" }>All People</a>
-			<a href={ templ.SafeURL(PeopleWithoutTeamURL) } class={ linkClass, templ.KV("font-semibold underline", noTeam) } if noTeam { aria-current="page" }>No Team</a>
-		</nav>
+		<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+			<nav aria-label="Filter People by Team" class="inline-flex rounded-lg bg-slate-100 p-1 text-sm">
+				<a
+					href="/admin/people"
+					class={ "rounded-md px-3 py-2 font-medium text-slate-700 hover:text-indigo-700", templ.KV("bg-white text-indigo-700 shadow-sm", !noTeam) }
+					if !noTeam {
+						aria-current="page"
+					}
+				>All People</a>
+				<a
+					href={ templ.SafeURL(PeopleWithoutTeamURL) }
+					class={ "rounded-md px-3 py-2 font-medium text-slate-700 hover:text-indigo-700", templ.KV("bg-white text-indigo-700 shadow-sm", noTeam) }
+					if noTeam {
+						aria-current="page"
+					}
+				>No Team</a>
+			</nav>
+			<form method="post" action="/admin/people/sync">
+				<button type="submit" class={ secondaryButton }>Sync now</button>
+			</form>
+		</div>
 		if noTeam && len(people) == 0 {
 			<p class="text-sm text-slate-600">No People without a Team.</p>
 		}
@@ -189,10 +203,10 @@ templ AdminPeople(sh Shell, people []PersonRow, noTeam, synced bool) {
 					<form method="post" action={ templ.SafeURL("/admin/people/" + p.SlackUserID + "/admin") } class="shrink-0 pl-11 sm:pl-0">
 						if p.Admin {
 							<input type="hidden" name="admin" value="false"/>
-							<button type="submit" class={ smallButton }>Remove Admin</button>
+							<button type="submit" aria-label={ "Remove Admin for " + p.Name } class={ smallButton }>Remove Admin</button>
 						} else {
 							<input type="hidden" name="admin" value="true"/>
-							<button type="submit" class={ smallButton }>Make Admin</button>
+							<button type="submit" aria-label={ "Make Admin for " + p.Name } class={ smallButton }>Make Admin</button>
 						}
 					</form>
 				</li>

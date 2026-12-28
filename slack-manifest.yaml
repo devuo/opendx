@@ -1,17 +1,17 @@
-# Slack app manifest for opendx. Create the app at https://api.slack.com/apps
+# Slack app manifest for OpenDX. Create the app at https://api.slack.com/apps
 # ("Create New App" → "From a manifest"), paste this file, and replace
-# YOUR-OPENDX-URL with opendx's public URL (OPENDX_BASE_URL), for example
+# YOUR-OPENDX-URL with OpenDX's public URL (OPENDX_BASE_URL), for example
 # https://my-opendx.fly.dev.
 #
 # The scopes are deliberately minimal. internal/app/manifest_test.go fails if
 # they change.
 display_information:
-  name: opendx
+  name: OpenDX
   description: Developer-experience Snapshots for your organization.
   background_color: "#4f46e5"
 features:
   bot_user:
-    display_name: opendx
+    display_name: OpenDX
     always_online: false
 oauth_config:
   redirect_urls:

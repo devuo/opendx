@@ -191,7 +191,7 @@ func TestCSATStepTakesOptionalCommentsAndPublishesResults(t *testing.T) {
 	first := login(1)
 	path := answerUntilCSAT(t, first, frontend)
 	page := first.Get(path)
-	for _, want := range []string{"Very dissatisfied", "Very satisfied", "Not applicable", "Comments show your name", "optional"} {
+	for _, want := range []string{"Very dissatisfied", "Very satisfied", "Not applicable", "Comments show your name, never your rating", "Optional named Comment"} {
 		if !strings.Contains(page.Body, want) {
 			t.Errorf("CSAT step missing %q", want)
 		}

@@ -1,13 +1,13 @@
 package views
 
-// OAuthConsent asks a signed-in Person whether an MCP client may read opendx
-// results as them. destination is where opendx will send them back to.
+// OAuthConsent asks a signed-in Person whether an MCP client may read OpenDX
+// results as them. destination is where OpenDX will send them back to.
 templ OAuthConsent(clientName, destination, personName, consent string, admin bool) {
 	@brandLayout("Connect an MCP client") {
 		<h1 class="text-2xl font-semibold tracking-tight">Connect an MCP client?</h1>
-		<p class="mt-4"><strong class="font-semibold">{ clientName }</strong> wants to read opendx results as { personName }.</p>
+		<p class="mt-4"><strong class="font-semibold">{ clientName }</strong> wants to read OpenDX results as { personName }.</p>
 		<p class="mt-2 text-slate-600">
-			It will be able to list Snapshots, read published results and describe the Question library, with the same hidden aggregates as the web app. After you approve, opendx sends you back to <span class="font-mono text-slate-900">{ destination }</span>.
+			It will be able to list Snapshots, read published results and describe the Question library, with the same hidden aggregates as the web app. After you approve, OpenDX sends you back to <span class="font-mono text-slate-900">{ destination }</span>.
 		</p>
 		if admin {
 			<p class="mt-2 text-slate-600">You can also let this client manage Teams, People, the Question library, organization settings, Snapshots and Nudges as you.</p>

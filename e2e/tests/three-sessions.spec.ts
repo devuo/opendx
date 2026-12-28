@@ -56,7 +56,7 @@ test('three isolated Slack sessions publish only scores meeting the minimum grou
   await console.getByLabel('Fixture').selectOption('kickoff');
   await console.getByRole('button', { name: 'Reset scenario' }).click();
   await expect(console.locator('[data-snapshot]')).toHaveText('Draft');
-  const opendx = new URL((await console.getByRole('link', { name: 'Open opendx' }).getAttribute('href'))!);
+  const opendx = new URL((await console.getByRole('link', { name: 'Open OpenDX' }).getAttribute('href'))!);
   expect(opendx.hostname).toBe('localhost');
   const admin = await context.newPage();
   await configureDraft(admin, opendx.origin);

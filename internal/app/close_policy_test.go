@@ -38,6 +38,9 @@ func TestClosePolicyUsesFrozenPopulationAndSerializesLastResponse(t *testing.T) 
 	// A new eligible Person would make 9/11 too low. The frozen denominator
 	// stays at ten. The ninth Response permits manual close without forcing it.
 	setEligiblePeople(t, h, a, 11)
+	// Deactivation invalidated the browser session. Resume the saved draft
+	// with a fresh session so the last POST races the actual close action.
+	last.LoginAs(seed.People[9].SlackUserID)
 	finishSeededResponse(t, h, seed.People[8].SlackUserID)
 	waitForPage(t, a, snapshotSettings, "Open Snapshot", participationValue("Overall", 9, 10), "Participation has reached 90%.")
 	start := make(chan struct{})

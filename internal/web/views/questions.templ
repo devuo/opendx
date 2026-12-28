@@ -67,14 +67,17 @@ templ QuestionEdit(sh Shell, editor survey.QuestionEditor, org string) {
 			<p class="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900" role="status">This question already has Responses. If its meaning has changed, archive it and add a new question.</p>
 		}
 		<form method="post" action={ templ.SafeURL(action) } class="mt-4 space-y-4" data-question-editor data-company={ survey.RenderText("{company}", org) }>
-			<label class="block">Name
+			<label class="block">
+				Name
 				<input class={ questionInputClass } name="name" value={ q.Name } required/>
 			</label>
-			<label class="block">Survey item
+			<label class="block">
+				Survey item
 				<textarea class={ questionInputClass } name="survey_item" rows="3" required?={ q.Kind != "csat" }>{ q.SurveyItem }</textarea>
 			</label>
 			if q.Kind == "driver" {
-				<label class="block">Vote label
+				<label class="block">
+					Vote label
 					<input class={ questionInputClass } name="vote_label" value={ q.VoteLabel } required/>
 				</label>
 			}
@@ -159,7 +162,8 @@ templ questionOption(kind string, option schema.AnswerOption, position int, lock
 
 templ workflowFields(editor survey.QuestionEditor) {
 	{{ q := editor.Question }}
-	<label class="block">Unit
+	<label class="block">
+		Unit
 		<input class={ questionInputClass } name="unit" value={ q.Unit } placeholder="hours/week" required/>
 		<span class="text-sm text-slate-600">For example hours/week, times/month or %. A Workflow that supports time loss is measured in { survey.TimeLossUnit }.</span>
 	</label>
@@ -167,10 +171,12 @@ templ workflowFields(editor survey.QuestionEditor) {
 		<legend class="font-medium">Optimal range</legend>
 		<p class="text-sm text-slate-600">Answers inside this range count as in target. Leave one side empty for an open range.</p>
 		<div class="flex flex-wrap gap-4">
-			<label class="text-sm">Minimum
+			<label class="text-sm">
+				Minimum
 				<input class={ questionInputClass } type="number" step="any" name="optimal_min" value={ optionalNumber(q.OptimalMin) }/>
 			</label>
-			<label class="text-sm">Maximum
+			<label class="text-sm">
+				Maximum
 				<input class={ questionInputClass } type="number" step="any" name="optimal_max" value={ optionalNumber(q.OptimalMax) }/>
 			</label>
 		</div>

@@ -1,11 +1,11 @@
 # Track an improvement across two Snapshots
 
-Use opendx for measurement and your existing private tracker for follow-up. Ask an Admin to check eligibility and preview the survey. Explain that scores need three applicable ratings, Comments identify their authors and database operators can access individual answers.
+Use OpenDX for measurement and your existing private tracker for follow-up. Ask an Admin to check eligibility and preview the survey. Explain that scores need three applicable ratings, Comments identify their authors and database operators can access individual answers.
 
 ## Results meeting after close (25 minutes)
 
 1. **Check coverage (5 minutes).** Open **Results → Summary**. Review Participation and Top voted Drivers. Vote ranks cover the whole Snapshot even when a filter is active.
-2. **Choose one Driver (10 minutes).** In **Drivers**, clear filters and check the Driver score, applicable Responses and Score change. Pick a highly voted Driver with a visible score and a problem you can address. Present only aggregates. The Drivers page also displays named Comments.
+2. **Choose one Driver (10 minutes).** In **Drivers**, clear filters and check the Driver score, applicable Responses and Score change. Pick a highly voted Driver with a visible score and a problem you can address. Present only aggregates. Open a Driver’s Comments tab to read named Comments.
 3. **Agree on a test (10 minutes).** Confirm who will deliver one change and book its review. For example, the documentation lead could introduce a tested setup guide and track the Documentation Driver score alongside the share of repositories with a verified guide.
 
 ## Action plan template
@@ -30,4 +30,4 @@ Compare the same Driver and scope. Check Participation and applicable Responses.
 
 Use the tracker to measure days from publication to decision, delivery by the agreed date and whether the review happened.
 
-**Local export.** Open a Driver and choose **Download action plan (Markdown)**. Check the scope and baseline beside the link. The file omits filter labels and keeps hidden scores hidden. Fill it in locally. opendx saves no plan and creates no issue.
+**Local export.** Open a Driver and choose **Download action plan (Markdown)**. Check the scope and baseline beside the link. The file omits filter labels and keeps hidden scores hidden. Fill it in locally. OpenDX saves no plan and creates no issue.

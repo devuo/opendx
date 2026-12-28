@@ -61,11 +61,11 @@ async function profiles(home, url) {
 function identityCard(workspace, i) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-  <title>${accounts[i]} · ${workspace} · opendx QA</title>
+  <title>${accounts[i]} · ${workspace} · OpenDX QA</title>
   <style>body{background:#f8fafc;color:#172033;font:1.15rem/1.5 system-ui;margin:9vh auto;padding:2rem;max-width:38rem}
   main{background:white;border-top:10px solid ${colors[i]};padding:2rem;border-radius:1rem}
   h1{font-size:clamp(3rem,10vw,6rem);color:${colors[i]};line-height:1;margin:.25em 0}strong{overflow-wrap:anywhere}</style></head>
-  <body><main>opendx · Slack QA · Profile ${i+1} of 3<h1>${accounts[i]}</h1>
+  <body><main>OpenDX · Slack QA · Profile ${i+1} of 3<h1>${accounts[i]}</h1>
   <strong>${workspace}.slack.com</strong>
   <p>Sign in to the Slack tab with the account shown above.</p>
   <p>Check the account and workspace before continuing. This profile retains the session on this Mac.</p>

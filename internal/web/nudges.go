@@ -15,7 +15,7 @@ import (
 
 const nudgesPath = "/settings/snapshot/nudges"
 
-func (s *server) scheduleNudge(w http.ResponseWriter, r *http.Request, _ *ent.Person) {
+func (s *server) scheduleNudge(w http.ResponseWriter, r *http.Request, p *ent.Person) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad form", http.StatusBadRequest)
 		return
@@ -31,7 +31,10 @@ func (s *server) scheduleNudge(w http.ResponseWriter, r *http.Request, _ *ent.Pe
 	case errors.Is(err, survey.ErrNudgeSnapshot), errors.Is(err, survey.ErrNudgeDay),
 		errors.Is(err, survey.ErrNudgeSender), errors.Is(err, survey.ErrNudgeMessage),
 		errors.Is(err, survey.ErrNudgeDeliveryStarted), errors.Is(err, survey.ErrNudgeDuplicate), errors.Is(err, survey.ErrNudgeOverride):
-		s.renderStatus(w, r, http.StatusBadRequest, views.Message("Unable to schedule Nudge", err.Error()))
+		s.renderNudges(w, r, p, views.NudgesPage{
+			Error: err.Error(), Day: r.PostForm.Get("day"), Sender: r.PostForm.Get("sender"),
+			Message: r.PostForm.Get("message"), Overrides: overrides,
+		})
 	default:
 		s.serverError(w, r, err)
 	}
@@ -61,6 +64,10 @@ func nudgeOverrides(form url.Values) ([]schema.NudgeOverride, error) {
 }
 
 func (s *server) nudges(w http.ResponseWriter, r *http.Request, p *ent.Person) {
+	s.renderNudges(w, r, p, views.NudgesPage{Saved: r.URL.Query().Get("saved")})
+}
+
+func (s *server) renderNudges(w http.ResponseWriter, r *http.Request, p *ent.Person, page views.NudgesPage) {
 	schedule, err := s.Survey.NudgeSchedule(r.Context())
 	if err != nil {
 		s.serverError(w, r, err)
@@ -77,12 +84,15 @@ func (s *server) nudges(w http.ResponseWriter, r *http.Request, p *ent.Person) {
 		return
 	}
 	now := s.Clock.Now().UTC()
-	s.render(w, r, views.Nudges(views.NudgesPage{
-		Shell:    s.shell(r, p, views.SectionSnapshot),
-		Schedule: schedule, Senders: people, DeliveryTime: settings.DeliveryTime,
-		FirstDay: now.AddDate(0, 0, 1).Format(time.DateOnly),
-		Saved:    r.URL.Query().Get("saved"),
-	}))
+	page.Shell = s.shell(r, p, views.SectionSnapshot)
+	page.Schedule, page.Senders = schedule, people
+	page.DeliveryTime = settings.DeliveryTime
+	page.FirstDay = now.AddDate(0, 0, 1).Format(time.DateOnly)
+	status := http.StatusOK
+	if page.Error != "" {
+		status = http.StatusBadRequest
+	}
+	s.renderStatus(w, r, status, views.Nudges(page))
 }
 
 func (s *server) cancelNudge(w http.ResponseWriter, r *http.Request, _ *ent.Person) {

@@ -348,7 +348,7 @@ func applyTeamCSVPerson(ctx context.Context, tx *ent.Tx, p *ent.Person, t *ent.T
 		default:
 			continue
 		}
-		report.Changes = append(report.Changes, fmt.Sprintf("Person %s Attribute %q=%q", p.SlackUserID, a.Key, a.Value))
+		report.Changes = append(report.Changes, fmt.Sprintf("Person %s Attribute %q changed", p.SlackUserID, a.Key))
 	}
 	return nil
 }

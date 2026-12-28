@@ -1,6 +1,6 @@
 # OpenDX
 
-Self-hosted developer experience surveys for one Slack workspace. Each survey is a **Snapshot**. OpenDX sends invitations and reminders by Slack DM, collects Responses in the browser and publishes aggregate results when the Snapshot closes.
+OpenDX is a self-hosted developer experience survey tool. Each survey is a **Snapshot**. OpenDX sends invitations and reminders by Slack DM and publishes aggregate results at close.
 
 [Known limitations](#known-limitations) · [Installation](#installation) · [Configuration](#configuration) · [Deployment](#deployment) · [Usage](#usage) · [Local development](#local-development) · [Contributing](#contributing)
 
@@ -8,16 +8,16 @@ Self-hosted developer experience surveys for one Slack workspace. Each survey is
 
 ## Known limitations
 
-- **Single instance.** Run [one always-on server](docs/adr/0001-single-machine-sqlite.md). Each instance runs its own scheduler, so replicas can send duplicate notifications. Fly.io deployments briefly interrupt service.
-- **SQLite only.** The database needs persistent local storage. PostgreSQL and MySQL are unsupported. Keep backups off the volume and [test restores](docs/recovery.md).
-- **One Slack workspace per deployment.** Production sign-in, directory sync and survey invitations depend on Slack. Use a separate deployment and database for each workspace.
-- **Application-level anonymity.** Database operators can read individual answers. Comments identify their authors. Results with fewer than three applicable Responses are [hidden in the app, CSV exports and MCP](#anonymity).
+- **Single instance.** Run [one always-on server](docs/adr/0001-single-machine-sqlite.md). Each replica runs a scheduler and can send duplicate Notifications.
+- **SQLite only.** Use persistent local storage. Keep encrypted backups off the volume and [test restores](docs/recovery.md).
+- **One Slack workspace per deployment.** Each workspace needs its own database.
+- **[Anonymity](#anonymity) applies in the app, CSV exports and MCP.** Database operators can read individual answers. Comments identify their authors.
 
 ## Installation
 
-- **Linux or macOS** — Download the archive for your OS and CPU from [Releases](https://github.com/devuo/opendx/releases/latest). Choose `arm64` for Apple Silicon or ARM64 servers and `amd64` for Intel or AMD x86-64. Verify the archive against `SHA256SUMS` before extracting it. It contains `opendx`, `opendx-recovery`, the Slack manifest and the license.
-- **Fly.io** — Download **Source code** (ZIP or tar.gz) from [Releases](https://github.com/devuo/opendx/releases/latest) or clone a release tag. Extract the source and follow [Fly.io deployment](#flyio) to reserve the app name before configuring Slack.
-- **Try it without Slack** — Follow [Local development](#local-development) to explore sample Snapshots.
+- **Linux or macOS.** Download the binary archive from [Releases](https://github.com/devuo/opendx/releases/latest). Choose `arm64` for Apple Silicon or ARM64 servers and `amd64` for x86-64. Verify the archive against `SHA256SUMS` before extracting it.
+- **Fly.io.** Download **Source code** from [Releases](https://github.com/devuo/opendx/releases/latest) or clone a release tag. [Reserve the app name](#flyio) before configuring Slack.
+- **Sample data.** [Run locally without Slack](#local-development).
 
 ## Configuration
 
@@ -31,7 +31,7 @@ Choose a public HTTPS origin for the server. On Fly.io, [reserve the app name](#
 
 ### Credentials
 
-Provide these five environment variables to the server. For the Fly.io instructions below, save them in `$HOME/.opendx-secrets` outside the checkout with permissions `0600`. Generate the session secret with `openssl rand -hex 32` and use the first Admin’s Slack email.
+Generate `OPENDX_SESSION_SECRET` with `openssl rand -hex 32`. Use the first Admin’s verified Slack email. On Fly.io, save these values in `$HOME/.opendx-secrets` outside the checkout with permissions `0600`.
 
 ```dotenv
 OPENDX_SESSION_SECRET=
@@ -45,22 +45,20 @@ OPENDX_BOOTSTRAP_ADMIN_EMAIL=
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `OPENDX_DATABASE` | `/data/opendx.db` | Path of the SQLite database. |
-| `OPENDX_ADDR` | `127.0.0.1:8080` (Fly `:8080`) | Address of the web app. |
-| `OPENDX_METRICS_ADDR` | `127.0.0.1:9091` (Fly `:9091`) | Address of the Prometheus metrics endpoint. |
+| `OPENDX_DATABASE` | `/data/opendx.db` | SQLite file. |
+| `OPENDX_ADDR` | `127.0.0.1:8080` (Fly `:8080`) | HTTP listener. |
+| `OPENDX_METRICS_ADDR` | `127.0.0.1:9091` (Fly `:9091`) | Private Prometheus listener. |
 | `OPENDX_SESSION_SECRET` | random in development | Signs session cookies and MCP access tokens. Required in production (32+ characters). |
-| `OPENDX_SLACK_TEST_WORKSPACE`, `OPENDX_SLACK_TEST_USERS` | unset | Paired workspace and roster restrictions. See the [isolated Slack rehearsal](docs/slack-sandbox.md). |
-| `SLACK_BOT_TOKEN` | unset | Enables the Slack Web API. OpenDX verifies the bot workspace at startup and requires sign-ins from that workspace. People sync on restart and hourly. The bot needs `users:read` and `users:read.email` for sync and `im:write`, `chat:write` and `chat:write.customize` for direct messages. |
-| `OPENDX_BASE_URL` | `https://$FLY_APP_NAME.fly.dev` on Fly, required for standalone production | Public HTTPS origin without a trailing slash. The Slack redirect URL is this plus `/auth/slack/callback`, and it is the OAuth issuer for MCP clients. |
-| `OPENDX_SLACK_CLIENT_ID` | none | Slack app Client ID for Sign in with Slack. Required in production. |
-| `OPENDX_SLACK_CLIENT_SECRET` | none | Slack app Client Secret. |
+| `OPENDX_SLACK_TEST_WORKSPACE`, `OPENDX_SLACK_TEST_USERS` | unset | Set both to restrict the [Slack sandbox](docs/slack-sandbox.md) to a workspace and roster. |
+| `SLACK_BOT_TOKEN` | unset | Restricts sign-in to the bot’s workspace. OpenDX syncs People at startup and hourly. The [manifest](slack-manifest.yaml) lists the required scopes. |
+| `OPENDX_BASE_URL` | `https://$FLY_APP_NAME.fly.dev` on Fly, required for standalone production | Public HTTPS origin and MCP OAuth issuer. Omit the trailing slash. |
+| `OPENDX_SLACK_CLIENT_ID` | none | Client ID for Sign in with Slack. |
+| `OPENDX_SLACK_CLIENT_SECRET` | none | Client Secret for Sign in with Slack. |
 | `OPENDX_BOOTSTRAP_ADMIN_EMAIL` | unset | Email of the first Admin. Bootstrap is disabled once any Admin exists, even a deactivated one. |
 | `OPENDX_RECOVERY_ADMIN_ID` | unset | Temporary Slack member ID for [Admin recovery](docs/recovery.md#recover-admin-access). |
 | `OPENDX_DEV_LOGIN` | off | `1` lets anyone sign in as any Person. Requires a loopback web listener and no Slack credentials. Disabled on Fly. |
 
 ## Deployment
-
-Keep exactly one server running and store SQLite on a persistent volume.
 
 ### Linux or macOS
 
@@ -70,13 +68,13 @@ Keep exactly one server running and store SQLite on a persistent volume.
 
 ### Fly.io
 
-Sign in with [flyctl](https://fly.io/docs/flyctl/install/). Work in the source directory containing the [Dockerfile](Dockerfile) and [Fly template](fly.toml.example). Fly builds the server from source. Creating resources can incur charges.
+Sign in with [flyctl](https://fly.io/docs/flyctl/install/). Run the commands from the directory containing the [Dockerfile](Dockerfile) and [Fly template](fly.toml.example).
 
-The template starts with one shared CPU and 256 MB of RAM. Use a 1 GB volume for a small installation. Monitor memory and disk usage as the directory and survey history grow. Increase memory on the same Machine if needed. [Fly pricing](https://fly.io/pricing/) varies by region and account.
+The template uses one shared CPU and 256 MB of RAM. The example creates a 1 GB volume. Check [Fly pricing](https://fly.io/pricing/) before creating resources.
 
 **First deployment**
 
-Run `fly platform regions` to check availability. The example uses Frankfurt (`fra`). Create the app and volume in the same organization and use the volume’s region as `primary_region`. Reserve the name before setting the Slack callback URL.
+Choose a region with `fly platform regions`. The example uses Frankfurt (`fra`).
 
 ```sh
 APP=your-app-name
@@ -95,7 +93,7 @@ fly secrets import --stage --app "$APP" < "$HOME/.opendx-secrets"
 
 **Deploy and verify**
 
-Keep your local `fly.toml` across upgrades and set `APP` to the existing app name. To increase RAM, edit `memory` under `[[vm]]` and redeploy. Keep automatic stops disabled so the scheduler runs without incoming requests. Immediate deployments interrupt service and skip waiting for health checks.
+Reuse `fly.toml` and `APP` on upgrades. Keep automatic stops disabled so the scheduler runs when idle. Immediate deployments briefly interrupt service and skip the wait for health checks.
 
 ```sh
 fly deploy --ha=false --app "$APP"
@@ -104,7 +102,7 @@ fly volumes list --app "$APP"
 curl -fsS --retry 10 --retry-all-errors --retry-delay 3 "https://$APP.fly.dev/healthz"
 ```
 
-Verify exactly one Machine exists, it is running with `opendx_data` attached, and the health check returns `ok`. The template keeps the scheduler running but does not cap the Machine count. Keep encrypted off-volume backups and [test restores](docs/recovery.md).
+Verify that exactly one Machine exists. Check that it runs with `opendx_data` attached and `/healthz` returns `ok`. To increase RAM, edit `memory` under `[[vm]]` and redeploy.
 
 **Troubleshooting and cleanup**
 
@@ -113,11 +111,15 @@ Verify exactly one Machine exists, it is running with `opendx_data` attached, an
 
 ### Verify access
 
-Open the app and **Sign in with Slack** using the bootstrap email. Confirm you can open **People**.
+Select **Sign in with Slack** using the bootstrap account. Confirm you can open **People**.
 
-**Upgrading an existing database** — Back up first and verify the bot token belongs to the original workspace. The first production start binds the database to the verified Slack workspace. Later starts reject mismatched workspaces and require Slack access at startup. Existing users must sign in again and MCP clients must obtain new consent.
+### Upgrades
 
-Migrations run at startup. Expect brief downtime during upgrades. Review [backup and recovery](docs/recovery.md) before upgrading and [metrics, alerts and Grafana](docs/operations.md) for monitoring. Logs go to stdout as JSON. Prometheus scrapes `/metrics` on port 9091.
+[Back up SQLite](docs/recovery.md) and verify that the bot token belongs to the original workspace. OpenDX runs migrations and checks the workspace at startup. Startup fails if Slack is unreachable or the workspace differs.
+
+When upgrading from v0.1.0, the first production start binds the database to the workspace. Users must sign in again and renew MCP consent.
+
+OpenDX writes JSON logs to stdout and serves [Prometheus metrics](docs/operations.md) at `:9091/metrics`.
 
 ## Usage
 
@@ -129,10 +131,10 @@ Slack posts through the app and displays an APP label. The same sender appears o
 
 ### Schedule a Snapshot
 
-1. **People** — Sync Slack and assign Teams. At least three active People must have a Team.
-2. **Snapshot settings** — Review the questions, preview the survey and choose a Monday on or after today (UTC). Reschedule any Draft that missed its entire window. If eligibility falls below three before opening, the Draft pauses. Fix the assignments and save the schedule again to resume.
-3. **Slack** — Respondents follow their DM link, sign in and complete the survey in the browser. Sign-in returns them to the linked Snapshot.
-4. **Close** — The last Response closes the Snapshot automatically at 100% Participation. An Admin can [close earlier](docs/adr/0004-earliest-close.md) at 90% Participation or from midnight UTC on the Saturday after the Monday send date. The deadline alone does not close it.
+1. In **People**, sync Slack and assign at least three active People to Teams.
+2. In **Snapshot settings**, preview the survey and choose a Monday on or after today (UTC). Reschedule expired Drafts. If fewer than three People qualify at opening, correct the Team assignments and save the paused Draft’s schedule again.
+3. Respondents open their Slack DM link, sign in and complete the survey in the browser.
+4. OpenDX closes the Snapshot at 100% Participation. An Admin can [close earlier](docs/adr/0004-earliest-close.md) at 90% Participation or from midnight UTC on the Saturday after the Monday send date. The deadline alone does not close it.
 
 ### Read results
 
@@ -146,7 +148,7 @@ Start with **Results → Summary**. Check Participation before comparing Snapsho
 | Allocation | How Respondents divide their time across categories. |
 | Heatmap | Differences across Teams or Attribute values. |
 
-For example, 15 favorable ratings out of 16 applicable ratings give a CI pipeline Driver score of **93.8%**. If only 5 of 17 Respondents spend two hours or less per week waiting for CI, the Workflow shows **29.4% in target**. Check both measures before [choosing an improvement](docs/pilot.md).
+Compare Driver scores with Workflow results before [choosing an improvement](docs/pilot.md).
 
 [Download the illustrated guides](https://github.com/devuo/opendx/releases/latest/download/opendx-docs.zip). Extract the archive and open `index.html` for screenshots, worked examples and CSV instructions.
 
@@ -154,20 +156,20 @@ For example, 15 favorable ratings out of 16 applicable ratings give a CI pipelin
 
 - **Anyone with database access can see individual answers.** OpenDX enforces [anonymity in the application](docs/adr/0002-app-level-anonymity.md). Restrict access to SQLite and its backups.
 - Web results, CSV exports and MCP hide aggregates with fewer than three applicable Responses, even for Admins. A Team with three Responses can still have a hidden Driver score if one rating is inapplicable.
-- **Comments identify their authors.** Global Comments are visible to everyone with results access. Limited Comments are visible to current members of the author’s Team at Snapshot opening and its current direct parent. A named CSAT Comment can reveal a self-reported Attribute when that Attribute determines eligibility. OpenDX asks for confirmation before saving it.
+- **Comments identify their authors.** Global Comments are visible to everyone with results access. For Limited Comments, OpenDX records the author’s Team at Snapshot opening. Only current members of that Team and its current direct parent can read them. A named CSAT Comment can reveal a self-reported Attribute when that Attribute determines eligibility. OpenDX asks for confirmation before saving it.
 
 ### Connect an MCP client
 
 Add `<OPENDX_BASE_URL>/mcp` as a Streamable HTTP server. The client discovers the OAuth settings and opens a browser. Sign in with Slack, check the client name and redirect destination, then approve access.
 
-- **Read access** — Any active Person can list closed Snapshots, compare results, inspect trends and read visible Comments. Start with `list_snapshots`, then `get_overview` or `get_driver_results`. The same privacy rules apply as in the web app.
-- **Admin access** — Reconnect and explicitly approve Admin access to manage People, Teams, Attributes, questions, schedules and Notifications. Both `delete_team` and `close_snapshot` require `confirm: true`. Admin changes from the web app and MCP appear in `/admin/audit`.
+- **Read access.** Any active Person can list closed Snapshots, compare results, inspect trends and read visible Comments. Start with `list_snapshots`, then `get_overview` or `get_driver_results`. The same privacy rules apply as in the web app.
+- **Admin access.** Reconnect and approve Admin access to manage People, Teams, Attributes, questions, schedules and Notifications. Both `delete_team` and `close_snapshot` require `confirm: true`. Admin changes from the web app and MCP appear in `/admin/audit`.
 
 Tokens expire after 24 hours. Deactivating a Person in OpenDX revokes access. Rotating `OPENDX_SESSION_SECRET` signs out all clients.
 
 ## Local development
 
-From the repository root, use Go (version in [go.mod](go.mod)) and Make. The first run downloads the build tools. No Slack account is required.
+Use Make and the Go version in [go.mod](go.mod). Run from the repository root.
 
 ```sh
 unset SLACK_BOT_TOKEN OPENDX_SLACK_CLIENT_ID OPENDX_SLACK_CLIENT_SECRET
@@ -175,16 +177,14 @@ make dev
 ```
 
 1. Open [Dev login](http://localhost:8080/dev/login) and choose **Ada Moreno** for Admin access.
-2. Open **Results → Summary** to explore the sample Snapshots. Select a different comparison date to see how scores changed.
+2. Compare sample Snapshots in **Results → Summary**.
 3. Check the [Slack outbox](http://localhost:8080/dev/slack-outbox) for captured messages.
 
 `make dev` seeds `./data/opendx.db` on first use and reloads Go, templ and CSS changes. Keep it local. Dev login lets anyone who can reach the app sign in as any Person.
 
-To rehearse the full journey, stop the dev server and run `make sim`. Open the [simulator console](http://localhost:8081) to advance the clock, follow invitations through fake Slack and publish results. See the [simulator walkthrough](docs/simulator.md) or [test with a real Slack sandbox](docs/slack-sandbox.md).
+To test scheduling and delivery, stop the dev server and run `make sim`. Open the [simulator console](http://localhost:8081) to advance the clock, follow invitations through fake Slack and publish results. See the [simulator walkthrough](docs/simulator.md) or [test with a real Slack sandbox](docs/slack-sandbox.md).
 
 ## Contributing
-
-Create a branch for your change and add a regression test for any bug fix. Run `make check` before opening a pull request. Include regenerated files in the same change. For browser changes, run `make e2e` and describe the scenario you tested.
 
 | Task | Command |
 | --- | --- |

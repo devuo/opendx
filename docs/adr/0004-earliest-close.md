@@ -1,14 +1,7 @@
-# Earliest close is after five working days or at 90% Participation
+# Earliest close after five working days or at 90% Participation
 
-An Admin can close an Open Snapshot from midnight UTC on the Saturday after
-its Monday send date, or as soon as Participation reaches 90%. This lets a
-two-week Snapshot close after its first week. Participation for this decision
-uses completed Responses and the Respondents frozen when the Snapshot opened.
-An empty population does not satisfy the Participation threshold.
+An Admin can close an Open Snapshot at 90% Participation or at 00:00 UTC on the first Saturday after its Monday send date, whichever comes first. This also applies to two-week Snapshots.
 
-The survey service applies the rule when closing and when reporting close
-availability. Snapshot settings, Overview and MCP use that same decision.
+Calculate Participation from completed Responses and the Respondents recorded at opening. An empty population cannot meet the threshold. The final Response closes the Snapshot automatically at 100%.
 
-The scheduled deadline still drives reminders and post-deadline Notifications.
-Reaching 90% enables manual closing. The final Response still closes the
-Snapshot automatically at 100%.
+The survey service checks the rule both when reporting availability and when closing. Snapshot settings, Overview and MCP share that decision. The scheduled deadline determines reminders and post-deadline Notifications.

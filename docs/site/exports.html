@@ -35,39 +35,39 @@
 <main class="guide">
 <div id="start" class="crumb"><a href="index.html#results">Results</a> / 06 of 06</div>
 <h1>Privacy and CSV exports</h1>
-<p class="lead">Published results are aggregates. CSV downloads and MCP apply the same reporting thresholds as the web app. Comments have a separate visibility rule.</p>
+<p class="lead">The web app, CSV exports and MCP apply the same thresholds to published aggregates. Comments have separate visibility rules.</p>
 <figure>
 <a class="shot" href="images/breakdowns.png" aria-label="Enlarge screenshot of breakdowns"><img alt="CI pipeline by Team. Platform has five applicable ratings. Design and Engineering have hidden scores and counts." src="images/breakdowns.png" width="1850" height="810"><span aria-hidden="true">⤢</span></a>
 <figcaption>CI pipeline by Team. Platform has five applicable ratings. Design and Engineering have hidden scores and counts.</figcaption>
 </figure><section id="hidden">
 <h2>Interpret missing values</h2>
 <dl>
-<dt>Hidden</dt><dd>OpenDX withholds the value. For example, if three Respondents finish but one selects Not applicable, the two remaining Driver ratings cannot be published. Both the score and applicable count are hidden. A change needs reportable scores at both dates.</dd>
-<dt>N/A</dt><dd>A value cannot be calculated. Examples include a comparison with an older Snapshot that did not ask the Driver, and Participation filtered by a self-reported answer.</dd>
-<dt>Unranked</dt><dd>A reportable Driver received no Votes. This says nothing about whether the Driver score is high or low.</dd>
+<dt>Hidden</dt><dd>OpenDX withholds the value. If three Respondents finish and one selects Not applicable, OpenDX hides the Driver score and the count of two applicable ratings. A change requires reportable scores at both dates.</dd>
+<dt>N/A</dt><dd>The value is unavailable. Examples include a comparison with an earlier Snapshot that omitted the Driver and Participation filtered by a self-reported answer.</dd>
+<dt>Unranked</dt><dd>A reportable Driver received no Votes, regardless of score.</dd>
 </dl>
 <h3>Why a larger Team can be hidden</h3>
-<p>Suppose a parent Team has seven applicable ratings, five from one child Team. Publishing both averages and counts would let a reader calculate the average for the remaining two. OpenDX can hide another result to prevent that subtraction. Some breakdowns omit small rows entirely.</p>
+<p>If a parent Team has seven applicable ratings and one child Team has five, their counts and averages would reveal the average of the remaining two. OpenDX can hide another result to prevent this calculation. Some breakdowns omit small rows entirely.</p>
 </section>
 <section id="comments">
 <h2>Comment visibility</h2>
-<p>Each Vote requires a named Comment. CSAT Comments are optional and also named. <b>Global</b> Comments are visible to everyone with results access. For a <b>Limited</b> Comment, your current Team must be the author’s Team at Snapshot opening or its direct parent. Admin access alone does not override this rule.</p><figure>
+<p>Votes require named Comments. CSAT Comments are optional and named. Everyone with results access can read <b>Global</b> Comments. To read a <b>Limited</b> Comment, your current Team must be the author’s Team at Snapshot opening or its direct parent. This also applies to Admins.</p><figure>
 <a class="shot" href="images/comments.png" aria-label="Enlarge screenshot of comments"><img alt="Named CSAT Comments on Observability tools in the sample workspace." src="images/comments.png" width="1850" height="850"><span aria-hidden="true">⤢</span></a>
 <figcaption>Named CSAT Comments on Observability tools in the sample workspace.</figcaption>
 </figure>
-<p>Filtering scores does not narrow the list of named Comments. A Comment on an item restricted by a self-reported Attribute can still reveal that the author qualified for its Audience.</p>
+<p>Score filters leave the Comment list unchanged. A named Comment on an item restricted by a self-reported Attribute can reveal that the author qualified for its Audience.</p>
 </section>
 <section id="csv">
 <h2>Download and verify a CSV</h2>
 <ol>
 <li>Open <b>Results → Drivers</b>. Set the Snapshot, filter and comparison, then select <b>View Snapshot</b>.</li>
-<li>Sort the table and select <b>Download CSV</b> beside the filters. The download keeps the selection and sort order. Save the dates and filter with the file.</li>
-<li>Check the headers before importing. A score of <code>100.0</code> already means 100%. Keep <code>Hidden</code>, <code>N/A</code> and <code>Unranked</code> as distinct values. Converting them to zero changes the analysis.</li></ol>
-<p>First six columns of the <a href="heatmap.html#filter">Platform example</a>. Comments is a count. The full file also includes the survey wording.</p>
+<li>Sort the table and select <b>Download CSV</b> beside the filters. The file preserves your selection and sort order. Record the dates and filter alongside it.</li>
+<li>Check the headers before importing. A score of <code>100.0</code> means 100%. Keep <code>Hidden</code>, <code>N/A</code> and <code>Unranked</code> distinct. Replacing them with zero distorts results.</li></ol>
+<p>The <a href="heatmap.html#filter">Platform example</a> shows the first six columns. The Comments column shows a count. The full file also includes the survey wording.</p>
 <pre class="sample"><code>Driver,Driver score (%),Responses,Score change (points),Vote rank,Comments
 CI pipeline,100.0,5,40.0,Unranked,0
 Clear requirements,40.0,5,-10.0,Unranked,0</code></pre>
-<p>For MCP, use <code>list_snapshots</code> to find the published Snapshot, then <code>get_driver_results</code> with the same selection. A suppressed Driver has no numeric score or sample size. Use <code>get_comments</code> separately for visible Comments.</p>
+<p>In MCP, find a published Snapshot with <code>list_snapshots</code> and pass the same selection to <code>get_driver_results</code>. OpenDX omits numeric scores and sample sizes for suppressed Drivers. Use <code>get_comments</code> for visible Comments.</p>
 <aside><strong>SQLite contains individual answers.</strong> Restrict database and backup access. Use published results for analysis.</aside>
 </section>
 <footer><a href="#start">Back to top ↑</a><a href="index.html">Installation guide →</a></footer>

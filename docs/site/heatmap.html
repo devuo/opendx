@@ -35,7 +35,7 @@
 <main class="guide">
 <div id="start" class="crumb"><a href="index.html#results">Results</a> / 05 of 06</div>
 <h1>Filters and Heatmap</h1>
-<p class="lead">Use a filter to inspect one group. Use <b>Results → Heatmap</b> to compare multiple groups on the same questions.</p>
+<p class="lead">Filter results for one group or open <b>Results → Heatmap</b> to compare groups across questions.</p>
 <figure>
 <a class="shot" href="images/filtered.png" aria-label="Enlarge screenshot of filtered"><img alt="The Platform filter gives CI pipeline a score of 100.0% from five applicable ratings, up 40 points." src="images/filtered.png" width="1850" height="1093"><span aria-hidden="true">⤢</span></a>
 <figcaption>The Platform filter gives CI pipeline a score of 100.0% from five applicable ratings, up 40 points.</figcaption>
@@ -43,29 +43,29 @@
 <h2>Filter one group</h2>
 <ol>
 <li>Open <b>Results → Drivers</b>. Select a Snapshot and choose <b>Platform</b> under <b>Filter</b>.</li>
-<li>Choose an earlier date under <b>Compare to</b>. Select <b>View Snapshot</b>.</li>
-<li>Find <b>CI pipeline</b>. Compare the score and Responses with the same row under <b>Everyone</b>. In this example the whole Snapshot shows 93.8% from 16 applicable ratings.</li>
+<li>Choose an earlier date under <b>Compare to</b> and select <b>View Snapshot</b>.</li>
+<li>Compare the <b>CI pipeline</b> score and Responses with the same row under <b>Everyone</b>. The example shows 93.8% across 16 applicable ratings.</li>
 </ol>
-<p>Use the filtered table for this comparison. On the Driver detail page, the action plan uses your filter. The score and charts below it cover the whole Snapshot. The <b>Breakdowns</b> tab compares Teams with the latest older Snapshot that asked that Driver. Check the date in its column heading.</p>
+<p>On the Driver detail page, the action plan uses your filter. The score and charts cover the whole Snapshot. <b>Breakdowns</b> compares Teams with the most recent earlier Snapshot that included the Driver. Check the column date.</p>
 </section>
 <section id="groups">
 <h2>Which group is counted?</h2>
 <dl>
-<dt>Team</dt><dd>A Respondent’s Team is recorded at opening. A parent Team includes its sub-Teams using the current hierarchy. Adding parent and child rows together double-counts people.</dd>
-<dt>HR Attribute</dt><dd>Filters such as Location use current People data. Updating a Person’s location can change which group includes their historical Response.</dd>
-<dt>Self-reported Attribute</dt><dd>Grouping uses the answer recorded for each Snapshot. Group membership can differ between dates. Participation is unavailable for this filter.</dd>
+<dt>Team</dt><dd>OpenDX records each Respondent’s Team at Snapshot opening. Parent rows include sub-Teams in the current hierarchy. Adding parent and child rows double-counts Respondents.</dd>
+<dt>HR Attribute</dt><dd>Filters such as Location use current People data. Updating a Person’s location can move historical Responses between groups.</dd>
+<dt>Self-reported Attribute</dt><dd>Each Snapshot uses its own answers, so membership can change between dates. Participation is unavailable for this filter.</dd>
 </dl>
 </section>
 <section id="matrix">
 <h2>Compare groups in Heatmap</h2>
-<p>Choose <b>Data type</b> and <b>Breakdown</b>, then select <b>View Heatmap</b>. Choose one breakdown at a time. Team and Attribute cannot be combined into an intersection.</p><figure>
+<p>Choose a <b>Data type</b> and one <b>Breakdown</b> (Team or Attribute), then select <b>View Heatmap</b>.</p><figure>
 <a class="shot" href="images/heatmap.png" aria-label="Enlarge screenshot of heatmap"><img alt="Drivers by Team with Engineering expanded. Scroll horizontally in OpenDX to inspect additional Driver columns." src="images/heatmap.png" width="1850" height="955"><span aria-hidden="true">⤢</span></a>
 <figcaption>Drivers by Team with Engineering expanded. Scroll horizontally in OpenDX to inspect additional Driver columns.</figcaption>
 </figure>
-<ul><li><b>Drivers, CSAT and Outcomes</b> show the metric for each question. Use the Organization row as a reference. A change beside a value compares dates within that row.</li>
-<li><b>Workflows</b> offers two views. Choose % in target for the share inside the Optimal range, or average for the original units.</li>
-<li><b>Votes rank</b> ranks Drivers within a group. Team and Attribute ranks require at least three Votes for that Driver. This view has no comparison picker.</li></ul>
-<p>Expand a parent Team to inspect its children. <b>Download CSV</b> includes collapsed rows as well. The same privacy rules apply to the exported cells.</p>
+<ul><li><b>Drivers, CSAT and Outcomes</b> show each question’s metric. Compare groups with the Organization row. Changes compare dates within a row.</li>
+<li>For <b>Workflows</b>, choose % in target for the share inside the Optimal range or average for the original units.</li>
+<li>Select <b>Votes rank</b> to compare Drivers within each group for one Snapshot. Team and Attribute ranks require at least three Votes per Driver.</li></ul>
+<p>Expand a parent Team to see its children. <b>Download CSV</b> includes collapsed rows and applies the same privacy rules.</p>
 </section>
 <footer><a href="#start">Back to top ↑</a><a href="exports.html">Privacy and CSV exports →</a></footer>
 </main></div>

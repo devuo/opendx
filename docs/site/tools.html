@@ -35,28 +35,28 @@
 <main class="guide">
 <div id="start" class="crumb"><a href="index.html#results">Results</a> / 04 of 06</div>
 <h1>CSAT and Allocation</h1>
-<p class="lead">Use <b>CSAT</b> to see how people rate a tool or practice. Use <b>Allocation</b> to see how they divide their time. Each question has its own set of applicable answers.</p>
+<p class="lead"><b>CSAT</b> measures satisfaction with tools and practices. <b>Allocation</b> shows how Respondents divide their time.</p>
 <figure>
-<a class="shot" href="images/csat.png" aria-label="Enlarge screenshot of csat"><img alt="Source control and code hosting and CI/CD system both score 50.0%, with 16 and 14 applicable ratings respectively." src="images/csat.png" width="1850" height="850"><span aria-hidden="true">⤢</span></a>
-<figcaption>Source control and code hosting and CI/CD system both score 50.0%, with 16 and 14 applicable ratings respectively.</figcaption>
+<a class="shot" href="images/csat.png" aria-label="Enlarge screenshot of csat"><img alt="Source control scores 50.0% with 16 applicable ratings. CI/CD scores 50.0% with 14." src="images/csat.png" width="1850" height="850"><span aria-hidden="true">⤢</span></a>
+<figcaption>Source control scores 50.0% with 16 applicable ratings. CI/CD scores 50.0% with 14.</figcaption>
 </figure><section id="csat">
 <h2>Read CSAT scores</h2>
-<p>Open <b>Results → CSAT</b>. The Audience determines who sees each item. Of those who answer, only applicable ratings contribute to the score. <b>Satisfied</b> and <b>Very satisfied</b> count as favorable.</p>
-<p>The same 50% score can represent 8 favorable ratings out of 16 for source control, or 7 out of 14 for CI/CD. Check the <b>Applicable ratings</b> column before comparing items or dates.</p>
-<p>The table’s score follows your filter. Its Comment count covers the entire Snapshot, subject to your access. Select an item to see its distribution across the entire Snapshot, Team breakdowns and visible Comments. The <b>CSAT</b> link restores your filter and comparison.</p>
+<p>In <b>Results → CSAT</b>, each item’s Audience determines who sees it. The score is the share of applicable ratings marked <b>Satisfied</b> or <b>Very satisfied</b>.</p>
+<p>Compare <b>Applicable ratings</b> across items and dates. A change in the Audience can affect the score.</p>
+<p>Filters apply to scores. Comment counts include all Comments you can see across the Snapshot. Select an item for its distribution across the whole Snapshot, Team breakdowns and visible Comments. Select <b>CSAT</b> to restore your filtered comparison.</p>
 </section>
 <section id="allocation">
 <h2>Read time splits</h2>
-<p>Open <b>Results → Allocation</b> and find the question you want. Each applicable Response divides 100% across the listed categories. OpenDX averages each category across those Responses. A skipped question contributes no percentages.</p><figure>
+<p>In <b>Results → Allocation</b>, each applicable Response splits 100% across categories. OpenDX averages each category across those Responses and excludes skipped questions.</p><figure>
 <a class="shot" href="images/allocation.png" aria-label="Enlarge screenshot of allocation"><img alt="For Types of work, 15 Responses contribute to the current split. Bug fixes and maintenance fell from 25.9% to 22.7%." src="images/allocation.png" width="1850" height="1435"><span aria-hidden="true">⤢</span></a>
 <figcaption>For Types of work, 15 Responses contribute to the current split. Bug fixes and maintenance fell from 25.9% to 22.7%.</figcaption>
 </figure>
-<p>The 3.2 percentage point drop in maintenance describes a smaller <em>share</em> of time. You need total working hours to tell whether absolute hours also fell.</p>
-<p>Use the first <b>Download CSV</b> for category averages across the two dates. Use the one under <b>By Team</b> for the current breakdown. Each row uses the Team recorded when the Snapshot opened. Rounded categories can add up to slightly more or less than 100%.</p>
+<p>Maintenance’s <em>share</em> fell by 3.2 percentage points. Check total working hours to see whether maintenance hours also fell.</p>
+<p>The first <b>Download CSV</b> exports category averages for both dates. Under <b>By Team</b>, it exports the current breakdown by Team at Snapshot opening. Rounding can put totals slightly above or below 100%.</p>
 </section>
 <section id="gaps">
 <h2>When values are missing</h2>
-<p>Check whether the item was asked, who was eligible and whether at least three applicable answers remain. Filtered Allocation can also be hidden when comparing the filtered result with the overall split would expose a small group. See <a href="exports.html">privacy and CSV exports</a>.</p>
+<p>Check whether the question was asked, who was eligible and whether at least three applicable answers remain. OpenDX can also hide a filtered Allocation if comparing it with the overall split would reveal a small group. See <a href="exports.html">privacy and CSV exports</a>.</p>
 </section>
 <footer><a href="#start">Back to top ↑</a><a href="heatmap.html">Filters and Heatmap →</a></footer>
 </main></div>

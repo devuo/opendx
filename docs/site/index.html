@@ -39,16 +39,16 @@
 <main>
 <section id="start">
 <h1>Install and run OpenDX</h1>
-<p class="lead">OpenDX runs developer experience surveys for one Slack workspace. It sends invitations by DM, collects Responses in a browser and stores results in SQLite.</p>
+<p class="lead">OpenDX sends developer experience surveys by Slack DM. Respondents answer in a browser. Each deployment uses one Slack workspace and one SQLite database.</p>
 <h2>Quickstart</h2>
-<p>Use Git and Go 1.26.10 with access to <a href="https://github.com/devuo/opendx">devuo/opendx</a>. The simulator uses sample data and a local Slack server. It sends no external messages.</p>
+<p>Use Git and Go 1.26.10. The simulator uses sample data and captures Slack DMs locally.</p>
 <pre><code>git clone https://github.com/devuo/opendx.git
 cd opendx
 go run ./cmd/opendx-sim</code></pre>
 <ol>
 <li>Open <a href="http://localhost:8080">localhost:8080</a>. Select <b>Sign in with Slack</b> and choose <b>Ada Moreno</b> for Admin access.</li>
 <li>Open the <a href="http://localhost:8081">simulator console</a> and select <b>Advance to Send date</b>. Under <b>Delivered Slack DMs</b>, open Ada’s <b>Take survey</b> link.</li>
-<li>Submit three Responses before closing to see scores. Use separate browser profiles for each Respondent and open their own invitation in the console.</li>
+<li>Complete Ada’s survey. For two more Respondents, open each invitation in a separate browser profile and submit the survey. Scores require three applicable Responses.</li>
 <li>Advance to <b>Deadline passed</b>. As Ada, open <b>Overview → Close Snapshot</b>, confirm closure and check <b>Results</b>.</li>
 </ol>
 <p class="note">Stop with <kbd>Ctrl</kbd> + <kbd>C</kbd>. Restart with the same command to resume <code>./data/sim</code>. The simulator uses ports 8080–8082.</p>
@@ -65,18 +65,18 @@ go run ./cmd/opendx-sim</code></pre>
 </section>
 <section id="build">
 <h2>Build from source</h2>
-<p>From the repository root, build the server and recovery tool. Generated Go files and CSS are checked in. Node.js and a separate SQLite server are unnecessary.</p>
+<p>Build the server and recovery tool from the repository root.</p>
 <pre><code>go build -o bin/opendx ./cmd/opendx
 go build -o bin/opendx-recovery ./cmd/opendx-recovery</code></pre>
 <h3>Local development</h3>
-<p>Stop the simulator first. Run this in a fresh shell. Dev login lets anyone with access sign in as any seeded Person, including an Admin.</p>
+<p>Stop the simulator and open a fresh shell. Keep dev login on loopback. Anyone who can reach it can sign in as an Admin.</p>
 <pre><code>unset SLACK_BOT_TOKEN OPENDX_SLACK_CLIENT_ID OPENDX_SLACK_CLIENT_SECRET
 export OPENDX_DEV_LOGIN=1 OPENDX_DATABASE=./data/dev.db
 export OPENDX_ADDR=127.0.0.1:8080 OPENDX_METRICS_ADDR=127.0.0.1:9091
 export OPENDX_BASE_URL=http://127.0.0.1:8080
 ./bin/opendx seed
 ./bin/opendx serve</code></pre>
-<p>Open <a href="http://127.0.0.1:8080/dev/login">Dev login</a>. Check the <a href="http://127.0.0.1:8080/dev/slack-outbox">Slack outbox</a> for captured messages. Stop the process and close this shell before configuring real Slack access.</p>
+<p>Open <a href="http://127.0.0.1:8080/dev/login">Dev login</a> and check the <a href="http://127.0.0.1:8080/dev/slack-outbox">Slack outbox</a>. Stop the server and close this shell before connecting to Slack.</p>
 </section>
 <section id="slack">
 <h2>Slack setup</h2>
@@ -87,20 +87,22 @@ export OPENDX_BASE_URL=http://127.0.0.1:8080
 <li>Get the <b>Client ID</b> and <b>Client Secret</b> from <b>Basic Information</b>. Store the credentials in your deployment’s secret manager.</li>
 </ol>
 <p>The bot needs <code>users:read</code>, <code>users:read.email</code>, <code>im:write</code>, <code>chat:write</code> and <code>chat:write.customize</code>. Keep <code>openid</code>, <code>email</code> and <code>profile</code> out of the installation scopes. OpenDX requests them at sign-in.</p>
+<p>OpenDX checks the bot workspace at startup and limits sign-in to that workspace. People sync at startup and hourly. A failed sync delays Snapshot opening.</p>
 <p>For a restricted test workspace, use the <a href="https://github.com/devuo/opendx/blob/main/docs/slack-sandbox.md">sandbox guide</a> before starting the server.</p>
 </section>
 <section id="deploy">
 <h2>Deploy to Fly.io</h2>
-<p><strong>Run exactly one Machine.</strong> The scheduler runs inside OpenDX and SQLite lives on a local volume. A second Machine can send duplicate Notifications and write to a different database.</p>
-<p>Start with one shared CPU, 256 MB of RAM and a 1 GB volume. Monitor memory and disk usage. If necessary, increase RAM on the same Machine. Check <a href="https://fly.io/pricing/">regional pricing</a>. Stopped Machines and retained volumes can incur storage charges.</p>
-<p>Download <strong>Source code</strong> (ZIP or tar.gz) from <a href="https://github.com/devuo/opendx/releases/latest">Releases</a> or clone a release tag. Work in the source directory containing <code>Dockerfile</code> and <code>fly.toml.example</code>. Fly builds OpenDX from source.</p>
-<p>Sign in with <a href="https://fly.io/docs/flyctl/install/">flyctl</a>. Check available regions with <code>fly platform regions</code>. The example uses Frankfurt. For a new installation, reserve a unique app name before configuring Slack. Creating resources can incur charges.</p>
+<p><strong>Run one always-on Machine.</strong> Each replica runs its own scheduler and can send duplicate Notifications. SQLite uses a local volume.</p>
+<h3>First deployment</h3>
+<p>Start with one shared CPU, 256 MB of RAM and a 1 GB volume. Check <a href="https://fly.io/pricing/">regional pricing</a>. Stopped Machines and retained volumes can incur storage charges.</p>
+<p>Download <strong>Source code</strong> from <a href="https://github.com/devuo/opendx/releases/latest">Releases</a> or clone a release tag. Run the commands from the directory containing <code>fly.toml.example</code> and <code>Dockerfile</code>.</p>
+<p>Sign in with <a href="https://fly.io/docs/flyctl/install/">flyctl</a>. Choose a region with <code>fly platform regions</code>. Reserve the app name before configuring Slack.</p>
 <pre><code>APP=your-app-name
 REGION=fra
 fly apps create "$APP"
 cp -n fly.toml.example fly.toml</code></pre>
 <p>Set <code>app</code> and <code>primary_region</code> in your local <code>fly.toml</code> to match <code>APP</code> and <code>REGION</code>. Complete <a href="#slack">Slack setup</a>.</p>
-<p>Prepare <code>$HOME/.opendx-secrets</code> with mode <code>0600</code> outside the checkout with one <code>NAME=value</code> per line. Include all five keys below. Generate a session secret with <code>openssl rand -hex 32</code>. Use the verified Slack email of the first Admin.</p>
+<p id="credentials">Create <code>$HOME/.opendx-secrets</code> outside the checkout with permissions <code>0600</code>. Generate the session secret with <code>openssl rand -hex 32</code>. Use the first Admin’s verified Slack email.</p>
 <pre class="sample"><code>OPENDX_SESSION_SECRET=
 OPENDX_SLACK_CLIENT_ID=
 OPENDX_SLACK_CLIENT_SECRET=
@@ -110,19 +112,20 @@ OPENDX_BOOTSTRAP_ADMIN_EMAIL=</code></pre>
 <pre><code>fly config validate --strict --app "$APP"
 fly volumes create opendx_data --app "$APP" --region "$REGION" --size 1
 fly secrets import --stage --app "$APP" &lt; "$HOME/.opendx-secrets"</code></pre>
-<p>For each deployment, use the same local <code>fly.toml</code> and set <code>APP</code> to the existing app name. Immediate deployment skips waiting for health checks.</p>
+<h3>Deploy and verify</h3>
+<p>Reuse <code>fly.toml</code> and <code>APP</code> on upgrades. Increase RAM on the same Machine if needed. Immediate deployments briefly interrupt service and skip the wait for health checks.</p>
 <pre><code>fly deploy --ha=false --app "$APP"
 fly status --app "$APP"
 fly volumes list --app "$APP"
 curl -fsS --retry 10 --retry-all-errors --retry-delay 3 "https://$APP.fly.dev/healthz"</code></pre>
-<p>Verify exactly one Machine exists, it is running with <code>opendx_data</code> attached, and the health check returns <code>ok</code>. Keep <a href="#operations">encrypted off-volume backups</a>. Sign in with the bootstrap account. The first Admin can grant Admin access under <b>People</b>.</p>
+<p>Verify that exactly one Machine exists. Check that it runs with <code>opendx_data</code> attached and <code>/healthz</code> returns <code>ok</code>. Sign in as the first Admin and open <b>People</b> to grant Admin access.</p>
 </section>
 <section id="config">
 <h2>Configuration</h2>
-<p>For a self-hosted binary, inject the same five keys, set <code>OPENDX_BASE_URL</code> and run <code>./bin/opendx serve</code> behind an HTTPS reverse proxy. Mount a writable persistent directory at <code>/data</code>. Keep the metrics listener private.</p>
+<p>For a standalone server, set the <a href="#credentials">five credentials</a> and <code>OPENDX_BASE_URL</code>. Mount persistent storage at <code>/data</code>. Run <code>./bin/opendx serve</code> behind an HTTPS reverse proxy. Keep the metrics listener private.</p>
 <dl>
-<dt>OPENDX_BASE_URL</dt><dd>Public origin without a trailing slash. Defaults to the app’s HTTPS origin on Fly. Also used for OAuth and links in DMs.</dd>
-<dt>OPENDX_DATABASE</dt><dd>SQLite file. Defaults to <code>/data/opendx.db</code>. Use a fresh database for the first deployment.</dd>
+<dt>OPENDX_BASE_URL</dt><dd>Public HTTPS origin for OAuth and DM links. Omit the trailing slash. Defaults to the app’s HTTPS origin on Fly.</dd>
+<dt>OPENDX_DATABASE</dt><dd>SQLite file. Defaults to <code>/data/opendx.db</code>.</dd>
 <dt>OPENDX_ADDR</dt><dd>HTTP listener. Defaults to <code>127.0.0.1:8080</code> locally and <code>:8080</code> on Fly.</dd>
 <dt>OPENDX_METRICS_ADDR</dt><dd>Prometheus listener. Defaults to <code>127.0.0.1:9091</code> locally and <code>:9091</code> on Fly.</dd>
 <dt>OPENDX_SESSION_SECRET</dt><dd>Persistent signing secret, at least 32 characters in production. Rotating it ends existing sessions and invalidates MCP tokens.</dd>
@@ -131,15 +134,16 @@ curl -fsS --retry 10 --retry-all-errors --retry-delay 3 "https://$APP.fly.dev/he
 </section>
 <section id="snapshot">
 <h2>First Snapshot</h2>
-<p>A Snapshot is one survey for the organization. Scheduling sends real DMs when the Snapshot opens.</p>
+<p>Each Snapshot is one survey. At opening, OpenDX freezes the Respondent list and questions, then sends Slack invitations.</p>
 <ol>
-<li>Open <b>People → Sync now</b>. Create Teams under <b>Teams</b> and assign at least three active People to a Team. OpenDX checks the bot workspace at startup and accepts sign-ins only from that workspace. People sync on restart and hourly. A failed sync delays opening.</li>
-<li>Choose questions under <b>Snapshot</b> and check <b>Preview Snapshot</b>. Choose a Monday on or after today (UTC) and a one- or two-week window. Reschedule a Draft if its entire window has elapsed.</li>
-<li>Check the eligible count before scheduling. At opening, OpenDX freezes the Respondents and questions. If fewer than three People qualify, the Draft pauses. Fix assignments and save the schedule again.</li>
-<li>In <b>Lifecycle messages</b>, choose the bot or a Person who has agreed to send the messages. Preview and save. Invitations, reminders, progress updates and results use that identity with Slack’s APP label.</li>
-<li>Track Participation on <b>Overview</b>. Use <b>Snapshot → Nudges</b> to schedule a message for Respondents who have yet to finish.</li>
-<li>At 100% Participation, OpenDX closes automatically. An Admin can close at 90% or from 00:00 UTC on the Saturday after the Monday send date. The deadline triggers reminders and follow-up Notifications. It does not force closure.</li>
+<li>Select <b>People → Sync now</b>. Create Teams under <b>Teams</b>. Assign at least three active People to Teams.</li>
+<li>Choose questions under <b>Snapshot</b> and select <b>Preview Snapshot</b>.</li>
+<li>In <b>Lifecycle messages</b>, choose the bot or a sender who has given permission. Preview and save. Slack shows the sender with an APP label on invitations, reminders, progress updates and results.</li>
+<li>Check the eligible count. Schedule a one- or two-week window starting on a Monday on or after today (UTC).</li>
+<li>Track Participation on <b>Overview</b>. Use <b>Snapshot → Nudges</b> to remind Respondents who have yet to finish.</li>
 </ol>
+<p>If fewer than three People qualify at opening, the Draft pauses. Fix the Team assignments and save the schedule again. Reschedule expired Drafts.</p>
+<p>OpenDX closes automatically at 100% Participation. An Admin can close at 90% or from 00:00 UTC on the Saturday after the Monday send date. The deadline triggers follow-up Notifications. It does not close the Snapshot.</p>
 </section>
 <section id="results">
 <h2>Survey results</h2>
@@ -149,10 +153,10 @@ curl -fsS --retry 10 --retry-all-errors --retry-delay 3 "https://$APP.fly.dev/he
 <a href="drivers.html"><b>Drivers and Votes ↗</b><span>Trace a score to its distribution, trend and Votes.</span></a>
 <a href="workflows.html"><b>Workflows ↗</b><span>Interpret averages, time lost and the Optimal range.</span></a>
 <a href="tools.html"><b>CSAT and Allocation ↗</b><span>Read satisfaction scores and time splits.</span></a>
-<a href="heatmap.html"><b>Filters and Heatmap ↗</b><span>Compare Teams and Attributes without mixing groups.</span></a>
-<a href="exports.html"><b>Privacy and CSV exports ↗</b><span>Understand Hidden values, named Comments and downloads.</span></a>
+<a href="heatmap.html"><b>Filters and Heatmap ↗</b><span>Compare Teams and Attribute values.</span></a>
+<a href="exports.html"><b>Privacy and CSV exports ↗</b><span>Check which scores and Comments you can export.</span></a>
 </div>
-<aside><strong>Database access exposes individual answers.</strong> OpenDX enforces anonymity in the application. Restrict access to SQLite files, backups and restored copies.</aside>
+<aside><strong>Database access exposes individual answers.</strong> Restrict access to SQLite files, backups and restored copies.</aside>
 </section>
 <section id="mcp">
 <h2>MCP clients</h2>
@@ -161,19 +165,20 @@ curl -fsS --retry 10 --retry-all-errors --retry-delay 3 "https://$APP.fly.dev/he
 </section>
 <section id="operations">
 <h2>Health and backups</h2>
-<p>Run these checks on the host. The public web listener serves <code>/healthz</code>. The private listener serves <code>/metrics</code>.</p>
+<p>Run both checks on the host. Keep <code>/metrics</code> private.</p>
 <pre><code>curl -fsS http://127.0.0.1:8080/healthz
 curl -fsS http://127.0.0.1:9091/metrics</code></pre>
-<p>Before upgrading, keep an encrypted off-volume backup and verify that the bot belongs to the original workspace. The first upgraded start binds the database to that workspace. Users must sign in again and renew MCP consent. Run a <a href="https://github.com/devuo/opendx/blob/main/docs/recovery.md">recovery drill</a> on a host with the recovery binary and local access to SQLite. Use a new output directory.</p>
+<p>Before upgrading, keep an encrypted backup off the volume and verify that the bot belongs to the original workspace. On upgrade from v0.1.0, OpenDX binds the database to that workspace. Users must sign in again and renew MCP consent.</p>
+<p>Run the <a href="https://github.com/devuo/opendx/blob/main/docs/recovery.md">recovery drill</a> on the SQLite host. Choose a new output directory.</p>
 <pre><code>./bin/opendx-recovery -source /data/opendx.db -out "$HOME/opendx-drill-01"</code></pre>
-<p>The drill verifies integrity, migration history and row counts. It leaves the source in place. The server applies pending migrations at startup. Fly uses immediate deployment, so expect a short interruption.</p>
+<p>The drill checks database integrity, migration history and row counts. OpenDX applies pending migrations at startup.</p>
 </section>
 <section id="troubleshooting">
 <h2>Troubleshooting</h2>
 <dl>
 <dt>Slack rejects the redirect</dt><dd>Match the origin in <code>OPENDX_BASE_URL</code> to the Slack redirect URL, including HTTPS and any port. Keep the callback path in Slack only.</dd>
 <dt>No Admin controls</dt><dd>Check the verified Slack email against <code>OPENDX_BOOTSTRAP_ADMIN_EMAIL</code>. If an Admin already exists, ask them to grant access. If all Admins are deactivated, follow <a href="https://github.com/devuo/opendx/blob/main/docs/recovery.md#recover-admin-access">Admin recovery</a>.</dd>
-<dt>No invitations</dt><dd>Check the send date, eligibility and <b>Overview → Slack delivery</b>. Inspect <a href="https://github.com/devuo/opendx/blob/main/docs/operations.md">scheduler metrics</a>. An unconfirmed delivery may already have reached Slack. Check before resending.</dd>
+<dt>No invitations</dt><dd>Check the send date, eligibility, <b>Overview → Slack delivery</b> and <a href="https://github.com/devuo/opendx/blob/main/docs/operations.md">scheduler metrics</a>. Check Slack before resending an unconfirmed message to avoid duplicates.</dd>
 <dt>Port already in use</dt><dd>Stop the simulator before running the server. Both use port 8080 by default.</dd>
 </dl>
 </section>

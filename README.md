@@ -74,7 +74,9 @@ Sign in with [flyctl](https://fly.io/docs/flyctl/install/). Work in the source d
 
 The template starts with one shared CPU and 256 MB of RAM. Use a 1 GB volume for a small installation. Monitor memory and disk usage as the directory and survey history grow. Increase memory on the same Machine if needed. [Fly pricing](https://fly.io/pricing/) varies by region and account.
 
-For a new installation, choose a unique app name and a region. Reserve the name before setting the Slack callback URL.
+**First deployment**
+
+Run `fly platform regions` to check availability. The example uses Frankfurt (`fra`). Create the app and volume in the same organization and use the volume’s region as `primary_region`. Reserve the name before setting the Slack callback URL.
 
 ```sh
 APP=your-app-name
@@ -91,7 +93,9 @@ fly volumes create opendx_data --app "$APP" --region "$REGION" --size 1
 fly secrets import --stage --app "$APP" < "$HOME/.opendx-secrets"
 ```
 
-For each deployment, use the same local `fly.toml` and set `APP` to the existing app name. The immediate deployment strategy interrupts service and skips waiting for health checks.
+**Deploy and verify**
+
+Keep your local `fly.toml` across upgrades and set `APP` to the existing app name. To increase RAM, edit `memory` under `[[vm]]` and redeploy. Keep automatic stops disabled so the scheduler runs without incoming requests. Immediate deployments interrupt service and skip waiting for health checks.
 
 ```sh
 fly deploy --ha=false --app "$APP"
@@ -101,6 +105,11 @@ curl -fsS --retry 10 --retry-all-errors --retry-delay 3 "https://$APP.fly.dev/he
 ```
 
 Verify exactly one Machine exists, it is running with `opendx_data` attached, and the health check returns `ok`. The template keeps the scheduler running but does not cap the Machine count. Keep encrypted off-volume backups and [test restores](docs/recovery.md).
+
+**Troubleshooting and cleanup**
+
+- If the health check fails, inspect `fly logs --app "$APP"`. Verify the Slack credentials, workspace and volume mount at `/data`.
+- Stopped Machines and retained volumes can [incur storage charges](https://docs.fly.io/about/pricing). For disposable installations, verify the app name and back up any data you need before deleting the app and its volumes.
 
 ### Verify access
 

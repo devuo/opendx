@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.2](https://github.com/devuo/opendx/compare/v0.2.1...v0.2.2)
+
+- Rebuild with Go 1.26.12 to fix six standard library security advisories. Replace the server and recovery binaries or rebuild the container.
+- Shorten installation, upgrade and survey results guides.
+
+## [0.2.1](https://github.com/devuo/opendx/compare/v0.2.0...v0.2.1)
+
+- Update the DX logo and documentation screenshots.
+
 ## [0.2.0](https://github.com/devuo/opendx/compare/v0.1.0...v0.2.0)
 
 ### Upgrading

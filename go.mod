@@ -1,6 +1,6 @@
 module github.com/devuo/opendx
 
-go 1.26.10
+go 1.26.12
 
 require (
 	ariga.io/atlas v1.4.0

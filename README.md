@@ -2,9 +2,16 @@
 
 Self-hosted developer experience surveys for one Slack workspace. Each survey is a **Snapshot**. opendx sends invitations and reminders by Slack DM, collects Responses in the browser and publishes aggregate results when the Snapshot closes.
 
-[Installation](#installation) · [Configuration](#configuration) · [Deployment](#deployment) · [Usage](#usage) · [Local development](#local-development) · [Contributing](#contributing)
+[Known limitations](#known-limitations) · [Installation](#installation) · [Configuration](#configuration) · [Deployment](#deployment) · [Usage](#usage) · [Local development](#local-development) · [Contributing](#contributing)
 
 ![Results Summary showing Participation, the Experience Index and changes since the previous Snapshot](docs/site/images/summary.png)
+
+## Known limitations
+
+- **Single instance.** Run [one always-on server](docs/adr/0001-single-machine-sqlite.md). Each instance runs its own scheduler, so replicas can send duplicate notifications. Fly.io deployments briefly interrupt service.
+- **SQLite only.** The database needs persistent local storage. PostgreSQL and MySQL are unsupported. Keep backups off the volume and [test restores](docs/recovery.md).
+- **One Slack workspace per deployment.** Production sign-in, directory sync and survey invitations depend on Slack. Use a separate deployment and database for each workspace.
+- **Application-level anonymity.** Database operators can read individual answers. Comments identify their authors. Results with fewer than three applicable Responses are [hidden in the app, CSV exports and MCP](#anonymity).
 
 ## Installation
 
@@ -52,7 +59,7 @@ OPENDX_BOOTSTRAP_ADMIN_EMAIL=
 
 ## Deployment
 
-Run [one always-on process](docs/adr/0001-single-machine-sqlite.md). The scheduler runs inside opendx. A second instance can send duplicate Notifications.
+Keep exactly one server running and store SQLite on a persistent volume.
 
 ### Linux or macOS
 

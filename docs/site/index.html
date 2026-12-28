@@ -92,10 +92,11 @@ export OPENDX_BASE_URL=http://127.0.0.1:8080
 <section id="deploy">
 <h2>Deploy to Fly.io</h2>
 <p><strong>Run exactly one Machine.</strong> The scheduler runs inside OpenDX and SQLite lives on a local volume. A second Machine can send duplicate Notifications and write to a different database.</p>
+<p>Start with one shared CPU, 256 MB of RAM and a 1 GB volume. Monitor memory and disk usage. If necessary, increase RAM on the same Machine. Check <a href="https://fly.io/pricing/">regional pricing</a>.</p>
 <p>Download <strong>Source code</strong> (ZIP or tar.gz) from <a href="https://github.com/devuo/opendx/releases/latest">Releases</a> or clone a release tag. Work in the source directory containing <code>Dockerfile</code> and <code>fly.toml.example</code>. Fly builds OpenDX from source.</p>
 <p>Sign in with <a href="https://fly.io/docs/flyctl/install/">flyctl</a>. For a new installation, choose a region and reserve a unique app name before configuring Slack. Creating resources can incur charges.</p>
 <pre><code>APP=your-app-name
-REGION=ams
+REGION=fra
 fly apps create "$APP"
 cp -n fly.toml.example fly.toml</code></pre>
 <p>Set <code>app</code> and <code>primary_region</code> in your local <code>fly.toml</code> to match <code>APP</code> and <code>REGION</code>. Complete <a href="#slack">Slack setup</a>.</p>

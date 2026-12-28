@@ -72,11 +72,13 @@ Keep exactly one server running and store SQLite on a persistent volume.
 
 Sign in with [flyctl](https://fly.io/docs/flyctl/install/). Work in the source directory containing the [Dockerfile](Dockerfile) and [Fly template](fly.toml.example). Fly builds the server from source. Creating resources can incur charges.
 
+The template starts with one shared CPU and 256 MB of RAM. Use a 1 GB volume for a small installation. Monitor memory and disk usage as the directory and survey history grow. Increase memory on the same Machine if needed. [Fly pricing](https://fly.io/pricing/) varies by region and account.
+
 For a new installation, choose a unique app name and a region. Reserve the name before setting the Slack callback URL.
 
 ```sh
 APP=your-app-name
-REGION=ams
+REGION=fra
 fly apps create "$APP"
 cp -n fly.toml.example fly.toml
 ```

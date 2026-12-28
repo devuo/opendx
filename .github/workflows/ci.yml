@@ -105,6 +105,7 @@ jobs:
           from pathlib import Path
 
           config = tomllib.loads(Path("fly.toml.example").read_text())
+          assert config["vm"] == [{"size": "shared-cpu-1x", "memory": "256mb"}]
           assert config["build"]["dockerfile"] == "Dockerfile"
           assert config["mounts"] == {"source": "opendx_data", "destination": "/data"}
           assert config["env"]["OPENDX_DATABASE"] == "/data/opendx.db"

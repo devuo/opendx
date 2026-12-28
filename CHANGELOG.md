@@ -14,7 +14,7 @@
 - Use segmented survey ratings and opt in to named CSAT Comments. Restricted Comments still require confirmation.
 - Improved mobile layouts, keyboard navigation, validation and results navigation.
 - Reconcile missing workspace members after a complete Slack directory sync. Reject incomplete or duplicate directory data.
-- Added Fly deployment checks, recovery guidance and browser coverage for the three-Respondent journey.
+- Reduced the Fly template to 256 MB of RAM and added deployment checks, recovery guidance and browser coverage for the three-Respondent journey.
 
 ## [0.1.0](https://github.com/devuo/opendx/releases/tag/v0.1.0)
 

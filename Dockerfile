@@ -2,7 +2,7 @@
 
 # Build a static, CGO-free binary. Generated ent/templ code and the built CSS
 # are committed, so the build needs nothing but Go.
-FROM golang:1.26-alpine AS build
+FROM golang:1.27-alpine AS build
 WORKDIR /src
 ENV CGO_ENABLED=0
 COPY go.mod go.sum ./

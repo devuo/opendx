@@ -272,7 +272,7 @@ func brandMark() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<span class=\"grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-600 text-[13px] font-bold tracking-tight text-white\" aria-hidden=\"true\">od</span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<span class=\"grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-600 text-[13px] font-bold tracking-tight text-white\" aria-hidden=\"true\">DX</span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

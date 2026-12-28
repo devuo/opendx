@@ -304,7 +304,7 @@ func lifecycleMessages(p SnapshotSettingsPage) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</div></div><div id=\"lifecycle-preview\" role=\"tabpanel\" aria-labelledby=\"lifecycle-preview-tab\" hidden :hidden=\"!preview\"><p class=\"mt-2 text-sm text-slate-600\">Example for Alex. The invitation will show the scheduled deadline.</p><div id=\"lifecycle-preview-content\" class=\"grid gap-x-4 lg:grid-cols-2\" aria-live=\"polite\"></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</div></div><div id=\"lifecycle-preview\" role=\"tabpanel\" aria-labelledby=\"lifecycle-preview-tab\" hidden :hidden=\"!preview\"><p class=\"mt-2 text-sm text-slate-600\">Example for Alex. Invitations show the deadline. Results show the survey’s opening date.</p><div id=\"lifecycle-preview-content\" class=\"grid gap-x-4 lg:grid-cols-2\" aria-live=\"polite\"></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -55,7 +55,7 @@ func TestTeamLeadNotificationCombinesSnapshotProgressAndSurveyReminder(t *testin
 			continue
 		}
 		matches++
-		if !strings.Contains(msg.Text, "Core: 0 of 1 Respondent") || !strings.Contains(msg.Text, "Please take the survey by Friday, January 22.") || msg.Action == nil {
+		if !strings.Contains(msg.Text, "Core: 0 of 1 Respondent") || !strings.Contains(msg.Text, "Please take the developer experience survey by Friday, January 22.") || msg.Action == nil {
 			t.Fatalf("unexpected Team lead Notification: %+v", msg)
 		}
 	}
@@ -76,7 +76,7 @@ func TestTeamLeadNotificationCombinesSnapshotProgressAndSurveyReminder(t *testin
 		}
 		matches++
 		if !strings.HasPrefix(msg.Text, "The deadline has passed. 1 of 1 Respondent has yet to answer.") ||
-			strings.Contains(msg.Text, lead.Name) || strings.Contains(msg.Text, "Core") || strings.Contains(msg.Text, "still take the survey") ||
+			strings.Contains(msg.Text, lead.Name) || strings.Contains(msg.Text, "Core") || strings.Contains(msg.Text, "still take the developer experience survey") ||
 			!strings.HasSuffix(msg.Text, nudge.Get("message")) || msg.SenderName != lead.Name || msg.Action == nil {
 			t.Fatalf("unexpected overdue alert: %+v", msg)
 		}

@@ -70,7 +70,7 @@ func TestTeamLeadRespondentGetsCombinedNotification(t *testing.T) {
 		Settings: Settings{Frequency: Daily, TeamFrequency: Daily, DeliveryTime: "09:00"}, Respondents: []Respondent{{Recipient: "lead"}}}
 	roles := RoleInput{PlanInput: in, Recipients: []RoleRecipient{{Recipient: "lead", Teams: []Participation{{Total: 4, Completed: 1}}}}}
 	got := PlanNotifications(roles)
-	if len(got) != 1 || !strings.Contains(got[0].Message(), "1 of 4") || !strings.Contains(got[0].Message(), "Please take the survey") || got[0].Reminder == "" {
+	if len(got) != 1 || !strings.Contains(got[0].Message(), "1 of 4") || !strings.Contains(got[0].Message(), "Please take the developer experience survey") || got[0].Reminder == "" {
 		t.Fatalf("want a single combined message with survey link, got %v", got)
 	}
 	roles.AlreadyAttempted = map[Delivery]bool{got[0].Delivery: true}
@@ -82,10 +82,10 @@ func TestTeamLeadRespondentGetsCombinedNotification(t *testing.T) {
 func TestReminderUsesLocalDeadline(t *testing.T) {
 	send := time.Date(2027, 1, 11, 0, 0, 0, 0, time.UTC)
 	for _, tc := range []struct{ at, want string }{
-		{"2027-01-13T02:00:00Z", "Please take the survey by Friday, January 15."},
-		{"2027-01-15T02:00:00Z", "Please take the survey by tomorrow, Friday, January 15."},
-		{"2027-01-16T02:00:00Z", "Please take the survey today, Friday, January 15."},
-		{"2027-01-19T02:00:00Z", "The Friday, January 15 deadline has passed. You can still take the survey until the Snapshot closes."},
+		{"2027-01-13T02:00:00Z", "Please take the developer experience survey by Friday, January 15."},
+		{"2027-01-15T02:00:00Z", "Please take the developer experience survey by tomorrow, Friday, January 15."},
+		{"2027-01-16T02:00:00Z", "Please take the developer experience survey today, Friday, January 15."},
+		{"2027-01-19T02:00:00Z", "The developer experience survey was due Friday, January 15. You can still respond while it’s open."},
 	} {
 		now, _ := time.Parse(time.RFC3339, tc.at)
 		got := PlanNotifications(RoleInput{PlanInput: PlanInput{Now: now, SendDate: send, Deadline: send.AddDate(0, 0, 4), Open: true,
@@ -106,7 +106,7 @@ func TestCombinedOverdueHasOneNotice(t *testing.T) {
 		t.Fatal(got)
 	}
 	text := got[0].Message()
-	if strings.Count(text, "deadline") != 1 || !strings.Contains(text, "1 of 3 Respondents has yet to answer") || strings.Contains(text, "Private") || !strings.Contains(text, "still take the survey") {
+	if strings.Count(text, "deadline") != 1 || strings.Count(text, "Friday, January 15") != 1 || !strings.Contains(text, "1 of 3 Respondents has yet to answer") || strings.Contains(text, "Private") || !strings.Contains(text, "still take the developer experience survey") {
 		t.Fatal(text)
 	}
 }

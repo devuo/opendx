@@ -81,17 +81,16 @@ func (d Delivery) reminderText(deadline time.Time, hasRoleUpdate bool) string {
 	date := deadline.Format("Monday, January 2")
 	switch {
 	case d.Day > deadline.Format(time.DateOnly):
-		const late = "You can still take the survey until the Snapshot closes."
 		if hasRoleUpdate {
-			return late // The Admin or Team update already explains the missed deadline.
+			return "You can still take the developer experience survey that was due " + date + "."
 		}
-		return "The " + date + " deadline has passed. " + late
+		return "The developer experience survey was due " + date + ". You can still respond while it’s open."
 	case d.Day == deadline.Format(time.DateOnly):
-		return "Please take the survey today, " + date + "."
+		return "Please take the developer experience survey today, " + date + "."
 	case d.Day == deadline.AddDate(0, 0, -1).Format(time.DateOnly):
-		return "Please take the survey by tomorrow, " + date + "."
+		return "Please take the developer experience survey by tomorrow, " + date + "."
 	default:
-		return "Please take the survey by " + date + "."
+		return "Please take the developer experience survey by " + date + "."
 	}
 }
 

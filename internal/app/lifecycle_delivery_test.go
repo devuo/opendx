@@ -29,7 +29,7 @@ func TestSnapshotKickoffDeliversToEachRespondent(t *testing.T) {
 				continue
 			}
 			count++
-			if !strings.Contains(delivery.Title, strings.Fields(p.Name)[0]) || !strings.Contains(delivery.Context, "Friday, January 15") ||
+			if !strings.Contains(delivery.Title, "developer experience survey") || !strings.Contains(delivery.Title, strings.Fields(p.Name)[0]) || !strings.Contains(delivery.Context, "Friday, January 15") ||
 				!strings.Contains(delivery.Context, "Comments show your name") || !strings.Contains(delivery.Text, "slows you down") {
 				t.Errorf("missing personalized kickoff, privacy or deadline: %+v", delivery)
 			}
@@ -106,7 +106,7 @@ func TestSnapshotCloseDeliversResultsToActivePeopleAfterRestart(t *testing.T) {
 	recipients := map[string]int{}
 	for _, delivery := range h.Slack.Outbox() {
 		if delivery.Action != nil && delivery.Action.Label == "View results" {
-			if delivery.Title != "Snapshot results are ready" || !strings.Contains(delivery.Text, "Thank") || !strings.Contains(delivery.Context, "Team") ||
+			if delivery.Title != "Developer experience survey results · January 11, 2027" || !strings.Contains(delivery.Text, "everyone who") || !strings.Contains(delivery.Context, "Team") ||
 				delivery.Action.URL != h.URL+"/results/"+snapshotID {
 				t.Errorf("unexpected close message: %+v", delivery)
 			}

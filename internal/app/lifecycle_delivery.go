@@ -43,7 +43,7 @@ func deliverLifecycleNotifications(ctx context.Context, client *ent.Client, surv
 	}
 	// Resolve presentation data before claiming a delivery. A lookup failure
 	// must leave it safe to retry. Only one Snapshot can be open at a time.
-	var kickoffID int
+	var current *ent.Snapshot
 	var deadline string
 	names := make(map[string]string)
 	var expiredSnapshot int
@@ -55,22 +55,25 @@ func deliverLifecycleNotifications(ctx context.Context, client *ent.Client, surv
 			return ctx.Err()
 		}
 		message := notificationMessage(delivery, baseURL)
-		if delivery.Kind == notificationdelivery.KindKickoff {
-			if delivery.SnapshotID != kickoffID {
-				row, err := client.Snapshot.Get(ctx, delivery.SnapshotID)
-				if err != nil {
-					return err
-				}
-				people, err := client.Respondent.Query().Where(respondent.SnapshotIDEQ(row.ID)).QueryPerson().Select(person.FieldSlackUserID, person.FieldName).All(ctx)
+		if current == nil || delivery.SnapshotID != current.ID {
+			current, err = client.Snapshot.Get(ctx, delivery.SnapshotID)
+			if err != nil {
+				return err
+			}
+			if delivery.Kind == notificationdelivery.KindKickoff {
+				people, err := client.Respondent.Query().Where(respondent.SnapshotIDEQ(current.ID)).QueryPerson().Select(person.FieldSlackUserID, person.FieldName).All(ctx)
 				if err != nil {
 					return err
 				}
 				for _, p := range people {
 					names[p.SlackUserID] = p.Name
 				}
-				deadline = survey.KickoffContext(survey.SnapshotDeadline(row.SendDate, row.Weeks))
-				kickoffID = row.ID
+				deadline = survey.KickoffContext(survey.SnapshotDeadline(current.SendDate, current.Weeks))
 			}
+		}
+		if delivery.Kind == notificationdelivery.KindClose {
+			message.Title = survey.CloseTitle + " · " + current.SendDate.Format("January 2, 2006")
+		} else {
 			message.Title = survey.KickoffTitle(names[delivery.Recipient])
 			message.Context = deadline
 		}
@@ -151,7 +154,6 @@ func notificationMessage(delivery *ent.NotificationDelivery, baseURL string) sla
 		Action: &slack.LinkButton{Label: "Take survey", URL: fmt.Sprintf("%s/survey/%d", baseURL, delivery.SnapshotID)},
 	}
 	if delivery.Kind == notificationdelivery.KindClose {
-		message.Title = survey.CloseTitle
 		message.Context = survey.CloseContext
 		message.Action = &slack.LinkButton{Label: "View results", URL: fmt.Sprintf("%s/results/%d", baseURL, delivery.SnapshotID)}
 	}

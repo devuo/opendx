@@ -23,9 +23,9 @@ func TestLifecyclePreviewShowsSlackMessageStructure(t *testing.T) {
 	}
 	remaining := preview.Body
 	for _, part := range []string{
-		"OpenDX", "Alex, your Snapshot is open", "<strong>Your input</strong> matters.",
-		"Due on the Snapshot deadline", "Ratings appear in groups. Comments show your name.", "Take survey",
-		"OpenDX", "Snapshot results are ready",
+		"OpenDX", "Alex, the developer experience survey is open", "<strong>Your input</strong> matters.",
+		"Due on the survey deadline", "Ratings appear in groups. Comments show your name.", "Take survey",
+		"OpenDX", "Developer experience survey results",
 		"Read the <em>highlights</em>.", "Review the results with your Team and choose one thing to improve.", "View results",
 	} {
 		var found bool

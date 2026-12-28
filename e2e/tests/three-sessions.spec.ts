@@ -76,7 +76,7 @@ test('three isolated Slack sessions publish only scores meeting the minimum grou
 
   const invitation = console.locator('[data-dm][data-recipient="U0000003"]');
   await expect(invitation).toContainText('from Ben Okafor');
-  await expect(invitation).toContainText('Chloe, your Snapshot is open');
+  await expect(invitation).toContainText('Chloe, the developer experience survey is open');
   await expect(invitation).toContainText('Due Friday');
   await expect(invitation).toContainText('Comments show your name');
 

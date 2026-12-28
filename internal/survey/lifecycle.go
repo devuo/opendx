@@ -24,21 +24,21 @@ const LifecycleMessageLimit = 3000
 
 const (
 	DefaultBegins = "What helps you do your best work? Tell us what slows you down and what we should improve next."
-	DefaultCloses = "Thank you for sharing your feedback. See what’s working well and where people are running into friction."
-	CloseTitle    = "Snapshot results are ready"
+	DefaultCloses = "Thanks to everyone who shared feedback. See what’s working well and what’s slowing us down."
+	CloseTitle    = "Developer experience survey results"
 	CloseContext  = "Review the results with your Team and choose one thing to improve."
 )
 
 func KickoffTitle(name string) string {
 	// Slack headers are limited to 150 characters. Never split a long name.
-	if parts := strings.Fields(name); len(parts) > 0 && utf8.RuneCountInString(parts[0]) <= 100 {
-		return "👋 " + parts[0] + ", your Snapshot is open"
+	if parts := strings.Fields(name); len(parts) > 0 && utf8.RuneCountInString(parts[0]) <= 80 {
+		return "👋 " + parts[0] + ", the developer experience survey is open"
 	}
-	return "👋 Your Snapshot is open"
+	return "👋 The developer experience survey is open"
 }
 
 func KickoffContext(deadline time.Time) string {
-	date := "on the Snapshot deadline"
+	date := "on the survey deadline"
 	if !deadline.IsZero() {
 		date = deadline.Format("Monday, January 2")
 	}
@@ -52,7 +52,7 @@ func lifecycleMessages(set *ent.Setting) LifecycleMessages {
 	if m.Begins == setting.DefaultLifecycleBegins {
 		m.Begins = DefaultBegins
 	}
-	if m.Closes == setting.DefaultLifecycleCloses {
+	if m.Closes == setting.DefaultLifecycleCloses || m.Closes == "Thank you for sharing your feedback. See what’s working well and where people are running into friction." {
 		m.Closes = DefaultCloses
 	}
 	return m

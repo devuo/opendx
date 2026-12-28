@@ -99,7 +99,7 @@ func TestClosePolicyFirstSaturdayDoesNotMoveTwoWeekDeadline(t *testing.T) {
 	h.Clock.Set(time.Date(2027, 1, 22, 9, 0, 0, 0, time.UTC))
 	waitForDeliveries(t, h, 2*n+1)
 	for _, msg := range h.Slack.Outbox()[n+1:] {
-		if !strings.Contains(msg.Text, "Please take the survey") || strings.Contains(msg.Text, "deadline has passed") {
+		if !strings.Contains(msg.Text, "Please take the developer experience survey today, Friday, January 22.") || strings.Contains(msg.Text, "deadline has passed") {
 			t.Fatalf("wrong deadline Notification: %q", msg.Text)
 		}
 	}

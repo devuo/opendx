@@ -16,14 +16,14 @@ Self-hosted developer experience surveys for one Slack workspace. Each survey is
 ## Installation
 
 - **Linux or macOS** — Download the archive for your OS and CPU from [Releases](https://github.com/devuo/opendx/releases/latest). Choose `arm64` for Apple Silicon or ARM64 servers and `amd64` for Intel or AMD x86-64. Verify the archive against `SHA256SUMS` before extracting it. It contains `opendx`, `opendx-recovery`, the Slack manifest and the license.
-- **Fly.io** — Clone the repository and use the included [Dockerfile](Dockerfile) and [fly.toml](fly.toml). Fly builds the server from source.
+- **Fly.io** — Download **Source code** (ZIP or tar.gz) from [Releases](https://github.com/devuo/opendx/releases/latest) or clone a release tag. Extract the source and follow [Fly.io deployment](#flyio) to reserve the app name before configuring Slack.
 - **Try it without Slack** — Follow [Local development](#local-development) to explore sample Snapshots.
 
 ## Configuration
 
 ### Connect Slack
 
-Choose a public HTTPS origin for the server. On Fly.io, use `https://<app-name>.fly.dev`.
+Choose a public HTTPS origin for the server. On Fly.io, [reserve the app name](#flyio) first and use `https://<app-name>.fly.dev`.
 
 1. In [Slack apps](https://api.slack.com/apps), select **Create New App → From a manifest** and choose the workspace.
 2. Paste [slack-manifest.yaml](slack-manifest.yaml). Replace `YOUR-OPENDX-URL` with the hostname only, for example `my-opendx.fly.dev`. The resulting redirect URL should be `https://my-opendx.fly.dev/auth/slack/callback`.
@@ -70,25 +70,35 @@ Keep exactly one server running and store SQLite on a persistent volume.
 
 ### Fly.io
 
-Sign in with [flyctl](https://fly.io/docs/flyctl/install/). Set `app` and `primary_region` in [fly.toml](fly.toml) and use those values below.
+Sign in with [flyctl](https://fly.io/docs/flyctl/install/). Work in the source directory containing the [Dockerfile](Dockerfile) and [Fly template](fly.toml.example). Fly builds the server from source. Creating resources can incur charges.
+
+For a new installation, choose a unique app name and a region. Reserve the name before setting the Slack callback URL.
 
 ```sh
 APP=your-app-name
 REGION=ams
 fly apps create "$APP"
-fly volumes create opendx_data --app "$APP" --region "$REGION" --size 1
+cp -n fly.toml.example fly.toml
 ```
 
-Import the [credentials](#credentials), deploy and check the Machine count and health endpoint.
+Set `app` and `primary_region` in your local `fly.toml` to match `APP` and `REGION`. [Connect Slack](#connect-slack) and prepare the [credentials](#credentials). Create the volume once and stage the secrets.
 
 ```sh
+fly config validate --strict --app "$APP"
+fly volumes create opendx_data --app "$APP" --region "$REGION" --size 1
 fly secrets import --stage --app "$APP" < "$HOME/.opendx-secrets"
-fly deploy --ha=false --app "$APP"
-fly status --app "$APP"
-curl -fsS "https://$APP.fly.dev/healthz"
 ```
 
-Confirm that exactly one Machine is running.
+For each deployment, use the same local `fly.toml` and set `APP` to the existing app name. The immediate deployment strategy interrupts service and skips waiting for health checks.
+
+```sh
+fly deploy --ha=false --app "$APP"
+fly status --app "$APP"
+fly volumes list --app "$APP"
+curl -fsS --retry 10 --retry-all-errors --retry-delay 3 "https://$APP.fly.dev/healthz"
+```
+
+Verify exactly one Machine exists, it is running with `opendx_data` attached, and the health check returns `ok`. The template keeps the scheduler running but does not cap the Machine count. Keep encrypted off-volume backups and [test restores](docs/recovery.md).
 
 ### Verify access
 
@@ -99,6 +109,12 @@ Open the app and **Sign in with Slack** using the bootstrap email. Confirm you c
 Migrations run at startup. Expect brief downtime during upgrades. Review [backup and recovery](docs/recovery.md) before upgrading and [metrics, alerts and Grafana](docs/operations.md) for monitoring. Logs go to stdout as JSON. Prometheus scrapes `/metrics` on port 9091.
 
 ## Usage
+
+### Slack sender
+
+In **Snapshot settings → Lifecycle messages**, choose a sender with their permission. **Preview** shows the name, avatar, invitation and results message. Save the messages before kickoff.
+
+Slack posts through the app and displays an APP label. The same sender appears on reminders and progress updates. A scheduled Nudge can override the sender. Select **OpenDX bot** to use the app identity.
 
 ### Schedule a Snapshot
 

@@ -134,6 +134,8 @@ form{display:inline-block;margin:.2rem .4rem .2rem 0}button,select,input{font:in
 table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{border-top:1px solid var(--line);padding:.35rem;text-align:left;vertical-align:top}
 pre{white-space:pre-wrap;word-break:break-word;margin:0;font-size:.85rem}
 .dm{border-top:1px solid var(--line);padding:.5rem 0}.dm:first-child{border-top:0}
+.dm a{display:inline-block;background:#007a5a;color:white;font-weight:600;text-decoration:none;padding:.35rem .85rem;border-radius:.3rem}
+.dm h3{margin:.5rem 0}.dm pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:.5rem 0}
 </style></head><body>
 <h1>OpenDX release simulator</h1>
 <nav><a href="/">Scenario</a><a href="/requests">Slack requests</a><a href="{{.URL}}" target="_blank">Open OpenDX</a><a href="{{.SignOutOfSlack}}">Sign out of the fake Slack</a></nav>
@@ -167,7 +169,9 @@ var home = template.Must(template.Must(template.New("home").Funcs(funcs).Parse(l
 <h2>Delivered Slack DMs ({{len .NewestMessages}})</h2>
 {{range .NewestMessages}}<div class="dm" data-dm data-recipient="{{.Recipient}}">
 <div><strong>{{index $.Names .Recipient}}</strong> <span class="muted">{{.Recipient}} · {{when .At}}{{if .SenderName}} · from {{.SenderName}}{{end}}</span></div>
+{{if .Title}}<h3>{{.Title}}</h3>{{end}}
 <pre>{{.Text}}</pre>
+{{if .Context}}<p class="muted">{{.Context}}</p>{{end}}
 {{if .ButtonURL}}<a href="{{.ButtonURL}}" target="_blank">{{.ButtonLabel}}</a>{{end}}
 </div>{{else}}<p class="muted">No DMs yet.</p>{{end}}
 </section>

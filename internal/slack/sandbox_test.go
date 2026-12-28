@@ -80,6 +80,17 @@ func TestSandboxClientOnlyAllowsTestWorkspaceAndSelectedDMs(t *testing.T) {
 	if !strings.HasPrefix(body.Text, "[OpenDX QA] Test invitation") || len(body.Blocks) == 0 || body.Blocks[0].Type != "section" || body.Blocks[0].Text.Text != "[OpenDX QA] Test invitation" {
 		t.Fatal("missing QA label on Slack fallback text or Block Kit section")
 	}
+	msg.Title = "Your Snapshot is open"
+	if err := sandbox.PostMessage(ctx, channel, msg); err != nil {
+		t.Fatal(err)
+	}
+	requests = s.Requests()
+	if err := json.Unmarshal([]byte(requests[len(requests)-1].Body), &body); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(body.Text, "[OpenDX QA] Your Snapshot is open") || len(body.Blocks) == 0 || body.Blocks[0].Type != "header" || body.Blocks[0].Text.Text != "[OpenDX QA] Your Snapshot is open" {
+		t.Fatal("missing QA label on Slack fallback text or header")
+	}
 	s.SetPeople([]slack.Person{{ID: "U1", Deactivated: true}})
 	if _, err := sandbox.ListPeople(ctx); err != nil {
 		t.Fatal(err)
@@ -87,7 +98,7 @@ func TestSandboxClientOnlyAllowsTestWorkspaceAndSelectedDMs(t *testing.T) {
 	if err := sandbox.PostMessage(ctx, channel, msg); err == nil {
 		t.Fatal("posted to a deactivated recipient after directory refresh")
 	}
-	if len(s.Messages()) != 2 {
+	if len(s.Messages()) != 3 {
 		t.Fatal("unexpected DM count")
 	}
 }

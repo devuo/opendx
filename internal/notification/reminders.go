@@ -76,7 +76,24 @@ func PlanReminders(in PlanInput) []Delivery {
 	return due
 }
 
-const ReminderText = "The Snapshot is still open. Please take the survey when you have a moment."
+// Day is the recipient's local calendar date, which can differ from UTC.
+func (d Delivery) reminderText(deadline time.Time, hasRoleUpdate bool) string {
+	date := deadline.Format("Monday, January 2")
+	switch {
+	case d.Day > deadline.Format(time.DateOnly):
+		const late = "You can still take the survey until the Snapshot closes."
+		if hasRoleUpdate {
+			return late // The Admin or Team update already explains the missed deadline.
+		}
+		return "The " + date + " deadline has passed. " + late
+	case d.Day == deadline.Format(time.DateOnly):
+		return "Please take the survey today, " + date + "."
+	case d.Day == deadline.AddDate(0, 0, -1).Format(time.DateOnly):
+		return "Please take the survey by tomorrow, " + date + "."
+	default:
+		return "Please take the survey by " + date + "."
+	}
+}
 
 func alternateWeekday(sendDate, day time.Time) bool {
 	// Snapshot send dates are Mondays. Count weekdays starting on Tuesday.

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/devuo/opendx/internal/clock"
@@ -82,14 +81,8 @@ func deliverScheduledNotifications(ctx context.Context, client *ent.Client, surv
 			if !surveyLink {
 				message.Action = nil
 			}
-			if len(deliveries) > 1 {
-				if first.Kind == notificationdelivery.KindReminder {
-					message.SenderName = deliveries[1].SenderName
-					message.SenderAvatarURL = deliveries[1].SenderAvatarURL
-				}
-				for _, delivery := range deliveries[1:] {
-					message.Text += "\n\n" + delivery.Text
-				}
+			for _, delivery := range deliveries[1:] {
+				message.Text += "\n\n" + delivery.Text
 			}
 			return postClaimed(ctx, client, workspace, channel, message, deliveries, sent, log)
 		})
@@ -254,21 +247,17 @@ func claimScheduledDeliveries(ctx context.Context, client *ent.Client, surveys *
 	}
 
 	var name, avatar string
-	if slices.ContainsFunc(group, func(item scheduledNotification) bool {
-		return item.due.Kind != string(notificationdelivery.KindReminder)
-	}) {
-		messages, err := surveys.LifecycleMessages(ctx)
-		if err != nil {
+	messages, err := surveys.LifecycleMessages(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	if messages.Sender != "" {
+		sender, err := tx.Person.Query().Where(person.SlackUserIDEQ(messages.Sender), person.DeactivatedEQ(false)).Only(ctx)
+		if err != nil && !ent.IsNotFound(err) {
 			return nil, false, err
 		}
-		if messages.Sender != "" {
-			sender, err := tx.Person.Query().Where(person.SlackUserIDEQ(messages.Sender), person.DeactivatedEQ(false)).Only(ctx)
-			if err != nil && !ent.IsNotFound(err) {
-				return nil, false, err
-			}
-			if sender != nil {
-				name, avatar = sender.Name, sender.AvatarURL
-			}
+		if sender != nil {
+			name, avatar = sender.Name, sender.AvatarURL
 		}
 	}
 
@@ -303,18 +292,15 @@ func claimScheduledDelivery(ctx context.Context, tx *ent.Tx, item scheduledNotif
 		return nil, false, nil
 	}
 	kind := notificationdelivery.Kind(due.Kind)
-	message := due.Text
 	teamOverdue := kind == notificationdelivery.KindTeamOverdue
-	if kind == notificationdelivery.KindReminder {
-		name, avatar = "", ""
-	}
-	if due.Survey {
+
+	if due.Reminder != "" {
 		r, err := tx.Respondent.Query().Where(respondent.SnapshotIDEQ(active.ID),
 			respondent.HasPersonWith(person.SlackUserIDEQ(due.Recipient), person.DeactivatedEQ(false)),
 			respondent.Not(respondent.HasResponse())).Only(ctx)
 		switch {
 		case ent.IsNotFound(err):
-			due.Survey = false
+			due.Reminder = ""
 		case err != nil:
 			return nil, false, err
 		default:
@@ -336,32 +322,29 @@ func claimScheduledDelivery(ctx context.Context, tx *ent.Tx, item scheduledNotif
 				switch {
 				case ent.IsNotFound(err):
 					// An inactive sender invalidates the Nudge only.
-					due.Survey = false
+					due.Reminder = ""
 				case err != nil:
 					return nil, false, err
 				default:
-					message = strings.TrimSuffix(message, notification.ReminderText) + text
+					due.Reminder = text
 					kind = notificationdelivery.KindNudge
 					name, avatar = sender.Name, sender.AvatarURL
 				}
 			}
 		}
-		if !due.Survey {
-			if kind == notificationdelivery.KindReminder {
-				return nil, false, nil
-			}
-			message = strings.TrimSuffix(message, "\n\n"+notification.ReminderText)
+		if due.Reminder == "" && kind == notificationdelivery.KindReminder {
+			return nil, false, nil
 		}
 	}
 	// Claim before posting so a restart or an ambiguous Slack response
 	// can't result in a second post for the same recipient and local day.
 	delivery, err := tx.NotificationDelivery.Create().SetSnapshotID(active.ID).
 		SetKind(kind).SetRecipient(due.Recipient).SetLocalDay(due.Day).SetTeamOverdue(teamOverdue).
-		SetText(message).SetSenderName(name).SetSenderAvatarURL(avatar).SetAttempted(true).SetAttemptedAt(now).SetStatus("uncertain").Save(ctx)
+		SetText(due.Message()).SetSenderName(name).SetSenderAvatarURL(avatar).SetAttempted(true).SetAttemptedAt(now).SetStatus("uncertain").Save(ctx)
 	if err != nil {
 		return nil, false, err
 	}
-	return delivery, due.Survey, nil
+	return delivery, due.Reminder != "", nil
 }
 
 func nudgeMessage(ctx context.Context, r *ent.Respondent, n *ent.Nudge) (sender, message string, err error) {

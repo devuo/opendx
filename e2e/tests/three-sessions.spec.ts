@@ -30,6 +30,16 @@ async function configureDraft(admin: Page, origin: string) {
     maxRedirects: 0,
   });
   expect(drivers.status()).toBe(303);
+  await admin.goto(origin + '/settings/snapshot');
+  const editor = admin.locator('form[action="/settings/snapshot/messages"]');
+  await editor.locator('[name=sender]').selectOption(roster[0].id);
+  await editor.locator('#lifecycle-preview-tab').click();
+  const preview = editor.locator('#lifecycle-preview-content');
+  await expect(preview).toContainText(roster[0].name);
+  await editor.locator('[name=sender]').selectOption(roster[1].id);
+  await expect(preview).toContainText(roster[1].name);
+  await editor.locator('button[type=submit]').click();
+  await expect(editor.locator('[name=sender]')).toHaveValue(roster[1].id);
 }
 
 async function submitSurvey(page: Page, applicable: boolean) {
@@ -63,6 +73,12 @@ test('three isolated Slack sessions publish only scores meeting the minimum grou
   await console.getByRole('button', { name: /^Advance to Send date / }).click();
   await expect(console.locator('[data-snapshot]')).toHaveText('Open');
   await expect(console.getByRole('link', { name: 'Take survey' })).toHaveCount(3);
+
+  const invitation = console.locator('[data-dm][data-recipient="U0000003"]');
+  await expect(invitation).toContainText('from Ben Okafor');
+  await expect(invitation).toContainText('Chloe, your Snapshot is open');
+  await expect(invitation).toContainText('Due Friday');
+  await expect(invitation).toContainText('Comments show your name');
 
   // Keep all three sessions alive. The Admin is also a Respondent.
   const sessions = [context, await browser.newContext(), await browser.newContext()];

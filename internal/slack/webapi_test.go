@@ -109,30 +109,35 @@ func TestWebAPIPostMessageWithLinkButton(t *testing.T) {
 				Type     string
 				Text     struct{ Type, Text string }
 				Elements []struct {
-					Type, URL string
-					Text      struct{ Type, Text string }
+					Type, URL, Style string
+					Text             json.RawMessage
 				}
 			}
 		}
 		if err := json.NewDecoder(req.Body).Decode(&got); err != nil {
 			t.Fatal(err)
 		}
-		if got.Channel != "D1" || got.Text != "*Ready*\n<"+surveyURL+"|Take survey>" ||
+		if got.Channel != "D1" || got.Text != "Hello &lt;@U1&gt;\n*Ready*\nDue Friday\n<"+surveyURL+"|Take survey>" ||
 			got.Username != "Ada" || got.IconURL != "https://example.com/ada.png" {
 			t.Fatalf("unexpected chat.postMessage payload: %+v", got)
 		}
-		if len(got.Blocks) != 2 || got.Blocks[0].Type != "section" || got.Blocks[0].Text.Type != "mrkdwn" ||
-			got.Blocks[0].Text.Text != "*Ready*" || got.Blocks[1].Type != "actions" || len(got.Blocks[1].Elements) != 1 {
+		if len(got.Blocks) != 4 || got.Blocks[0].Type != "header" || got.Blocks[0].Text.Type != "plain_text" || got.Blocks[0].Text.Text != "Hello <@U1>" ||
+			got.Blocks[1].Type != "section" || got.Blocks[1].Text.Type != "mrkdwn" ||
+			got.Blocks[1].Text.Text != "*Ready*" || got.Blocks[2].Type != "context" || got.Blocks[3].Type != "actions" || len(got.Blocks[3].Elements) != 1 {
 			t.Fatalf("unexpected Slack blocks: %+v", got.Blocks)
 		}
-		button := got.Blocks[1].Elements[0]
-		if button.Type != "button" || button.URL != surveyURL || button.Text.Type != "plain_text" || button.Text.Text != "Take survey" {
+		button := got.Blocks[3].Elements[0]
+		var label struct{ Type, Text string }
+		if err := json.Unmarshal(button.Text, &label); err != nil {
+			t.Fatal(err)
+		}
+		if button.Style != "primary" || button.Type != "button" || button.URL != surveyURL || label.Type != "plain_text" || label.Text != "Take survey" {
 			t.Fatalf("unexpected Slack button: %+v", button)
 		}
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"ok":true,"channel":"D1","ts":"1.0"}`))}, nil
 	})
 	err := api.PostMessage(context.Background(), "D1", Message{
-		Text: "*Ready*", SenderName: "Ada", SenderAvatarURL: "https://example.com/ada.png",
+		Title: "Hello <@U1>", Context: "Due Friday", Text: "*Ready*", SenderName: "Ada", SenderAvatarURL: "https://example.com/ada.png",
 		Action: &LinkButton{Label: "Take survey", URL: surveyURL},
 	})
 	if err != nil {

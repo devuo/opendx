@@ -1,20 +1,18 @@
-# Fly.io template for opendx. opendx must run on exactly ONE Machine: the SQLite
-# database lives on that Machine's volume and the scheduler runs in-process
-# (docs/adr/0001-single-machine-sqlite.md). Never scale past one Machine.
-#
-# Change `app` and `primary_region`, then see the README for the steps.
+# Copy to fly.toml and set app and primary_region before deploying.
+# Run exactly one Machine with one volume. Use fly deploy --ha=false.
+# The scheduler runs in-process and SQLite lives on the attached volume.
 
-app = "opendx"
+app = "your-app-name"
 primary_region = "ams"
 kill_signal = "SIGTERM"
-kill_timeout = "15s"
+kill_timeout = 15
 
 [build]
   dockerfile = "Dockerfile"
 
 [deploy]
-  # One Machine with a volume can't do rolling deploys; expect a few seconds
-  # of downtime.
+  # Expect downtime. Immediate deployment skips waiting for health checks.
+  # Check /healthz after each release.
   strategy = "immediate"
 
 [env]
@@ -32,7 +30,6 @@ kill_timeout = "15s"
   # Always on: the in-process scheduler must keep running.
   auto_stop_machines = "off"
   auto_start_machines = false
-  min_machines_running = 1
 
   [[http_service.checks]]
     grace_period = "10s"

@@ -12,7 +12,7 @@ private monitoring network. Keep it off public HTTP services and proxies.
 Grant dashboard and data source access to operators only. Even aggregate
 activity can reveal when an organization is answering a Snapshot.
 
-Fly already scrapes the port in `fly.toml`. Select a Prometheus data source
+Fly scrapes the metrics port configured in the [Fly template](../fly.toml.example). Select a Prometheus data source
 that can read those metrics. Check that the `app` label identifies the desired
 deployment. An operator-managed Prometheus can instead scrape the private
 listener directly. For a local process on the **same host** as Prometheus,

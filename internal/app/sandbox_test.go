@@ -181,7 +181,7 @@ func TestSandboxRehearsalWithThreeIdentities(t *testing.T) {
 		t.Fatalf("got %d DMs, want 3 invitations and 3 results", len(messages))
 	}
 	for _, dm := range messages {
-		if !slices.Contains(ids, dm.Recipient) || !strings.HasPrefix(dm.Text, "[OpenDX QA]") || !strings.HasPrefix(dm.ButtonURL, h.URL+"/") {
+		if !slices.Contains(ids, dm.Recipient) || !strings.HasPrefix(dm.Title, "[OpenDX QA]") || !strings.HasPrefix(dm.ButtonURL, h.URL+"/") {
 			t.Fatalf("unexpected test DM: %+v", dm)
 		}
 	}

@@ -81,7 +81,7 @@ export OPENDX_BASE_URL=http://127.0.0.1:8080
 <section id="slack">
 <h2>Slack setup</h2>
 <ol>
-<li>Choose the public HTTPS origin for OpenDX. For Fly.io, use <code>https://&lt;app-name&gt;.fly.dev</code>.</li>
+<li>Choose the public HTTPS origin for OpenDX. For Fly.io, <a href="#deploy">reserve the app name</a> first and use <code>https://&lt;app-name&gt;.fly.dev</code>.</li>
 <li>In <a href="https://github.com/devuo/opendx/blob/main/slack-manifest.yaml">slack-manifest.yaml</a>, replace <code>YOUR-OPENDX-URL</code> with the host. Keep the existing <code>https://</code> and <code>/auth/slack/callback</code>.</li>
 <li>In <a href="https://api.slack.com/apps">Slack API</a>, create an app from the manifest in the intended workspace. Install it and copy the <b>Bot User OAuth Token</b> from <b>OAuth &amp; Permissions</b>.</li>
 <li>Get the <b>Client ID</b> and <b>Client Secret</b> from <b>Basic Information</b>. Store the credentials in your deployment’s secret manager.</li>
@@ -92,22 +92,29 @@ export OPENDX_BASE_URL=http://127.0.0.1:8080
 <section id="deploy">
 <h2>Deploy to Fly.io</h2>
 <p><strong>Run exactly one Machine.</strong> The scheduler runs inside OpenDX and SQLite lives on a local volume. A second Machine can send duplicate Notifications and write to a different database.</p>
-<p>Install <a href="https://fly.io/docs/flyctl/install/">flyctl</a> and sign in. Set <code>app</code> and <code>primary_region</code> in <code>fly.toml</code>. Use the same values below. Creating resources can incur charges.</p>
+<p>Download <strong>Source code</strong> (ZIP or tar.gz) from <a href="https://github.com/devuo/opendx/releases/latest">Releases</a> or clone a release tag. Work in the source directory containing <code>Dockerfile</code> and <code>fly.toml.example</code>. Fly builds OpenDX from source.</p>
+<p>Sign in with <a href="https://fly.io/docs/flyctl/install/">flyctl</a>. For a new installation, choose a region and reserve a unique app name before configuring Slack. Creating resources can incur charges.</p>
 <pre><code>APP=your-app-name
 REGION=ams
 fly apps create "$APP"
-fly volumes create opendx_data --app "$APP" --region "$REGION" --size 1</code></pre>
+cp -n fly.toml.example fly.toml</code></pre>
+<p>Set <code>app</code> and <code>primary_region</code> in your local <code>fly.toml</code> to match <code>APP</code> and <code>REGION</code>. Complete <a href="#slack">Slack setup</a>.</p>
 <p>Prepare <code>$HOME/.opendx-secrets</code> with mode <code>0600</code> outside the checkout with one <code>NAME=value</code> per line. Include all five keys below. Generate a session secret with <code>openssl rand -hex 32</code>. Use the verified Slack email of the first Admin.</p>
 <pre class="sample"><code>OPENDX_SESSION_SECRET=
 OPENDX_SLACK_CLIENT_ID=
 OPENDX_SLACK_CLIENT_SECRET=
 SLACK_BOT_TOKEN=
 OPENDX_BOOTSTRAP_ADMIN_EMAIL=</code></pre>
-<pre><code>fly secrets import --stage --app "$APP" &lt; "$HOME/.opendx-secrets"
-fly deploy --ha=false --app "$APP"
+<p>Create the volume once and stage the secrets.</p>
+<pre><code>fly config validate --strict --app "$APP"
+fly volumes create opendx_data --app "$APP" --region "$REGION" --size 1
+fly secrets import --stage --app "$APP" &lt; "$HOME/.opendx-secrets"</code></pre>
+<p>For each deployment, use the same local <code>fly.toml</code> and set <code>APP</code> to the existing app name. Immediate deployment skips waiting for health checks.</p>
+<pre><code>fly deploy --ha=false --app "$APP"
 fly status --app "$APP"
-curl -fsS "https://$APP.fly.dev/healthz"</code></pre>
-<p>Confirm one running Machine and an <code>ok</code> response. Sign in with the bootstrap account. The first Admin can grant Admin access under <b>People</b>.</p>
+fly volumes list --app "$APP"
+curl -fsS --retry 10 --retry-all-errors --retry-delay 3 "https://$APP.fly.dev/healthz"</code></pre>
+<p>Verify exactly one Machine exists, it is running with <code>opendx_data</code> attached, and the health check returns <code>ok</code>. Keep <a href="#operations">encrypted off-volume backups</a>. Sign in with the bootstrap account. The first Admin can grant Admin access under <b>People</b>.</p>
 </section>
 <section id="config">
 <h2>Configuration</h2>
@@ -128,6 +135,7 @@ curl -fsS "https://$APP.fly.dev/healthz"</code></pre>
 <li>Open <b>People → Sync now</b>. Create Teams under <b>Teams</b> and assign at least three active People to a Team. OpenDX checks the bot workspace at startup and accepts sign-ins only from that workspace. People sync on restart and hourly. A failed sync delays opening.</li>
 <li>Choose questions under <b>Snapshot</b> and check <b>Preview Snapshot</b>. Choose a Monday on or after today (UTC) and a one- or two-week window. Reschedule a Draft if its entire window has elapsed.</li>
 <li>Check the eligible count before scheduling. At opening, OpenDX freezes the Respondents and questions. If fewer than three People qualify, the Draft pauses. Fix assignments and save the schedule again.</li>
+<li>In <b>Lifecycle messages</b>, choose the bot or a Person who has agreed to send the messages. Preview and save. Invitations, reminders, progress updates and results use that identity with Slack’s APP label.</li>
 <li>Track Participation on <b>Overview</b>. Use <b>Snapshot → Nudges</b> to schedule a message for Respondents who have yet to finish.</li>
 <li>At 100% Participation, OpenDX closes automatically. An Admin can close at 90% or from 00:00 UTC on the Saturday after the Monday send date. The deadline triggers reminders and follow-up Notifications. It does not force closure.</li>
 </ol>

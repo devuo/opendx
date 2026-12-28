@@ -31,10 +31,10 @@ type Message struct {
 	At time.Time
 	// Channel is the DM channel it was posted to and Recipient the Slack
 	// user ID that channel belongs to.
-	Channel, Recipient string
-	Text               string
-	SenderName         string
-	SenderAvatarURL    string
+	Channel, Recipient   string
+	Title, Text, Context string
+	SenderName           string
+	SenderAvatarURL      string
 	// ButtonLabel and ButtonURL are the message's link button, if it has one.
 	ButtonLabel, ButtonURL string
 }
@@ -193,11 +193,9 @@ func (s *Server) chatPostMessage(_ *http.Request, body []byte) apiResult {
 				Text string `json:"text"`
 			} `json:"text"`
 			Elements []struct {
-				Type string `json:"type"`
-				URL  string `json:"url"`
-				Text struct {
-					Text string `json:"text"`
-				} `json:"text"`
+				Type string          `json:"type"`
+				URL  string          `json:"url"`
+				Text json.RawMessage `json:"text"`
 			} `json:"elements"`
 		} `json:"blocks"`
 	}
@@ -223,12 +221,24 @@ func (s *Server) chatPostMessage(_ *http.Request, body []byte) apiResult {
 	var sections strings.Builder
 	for _, block := range in.Blocks {
 		switch block.Type {
+		case "header":
+			m.Title = block.Text.Text
+		case "context":
+			for _, e := range block.Elements {
+				if e.Type == "plain_text" && json.Unmarshal(e.Text, &m.Context) != nil {
+					return failed("invalid_blocks")
+				}
+			}
 		case "section":
 			sections.WriteString(block.Text.Text)
 		case "actions":
 			for _, e := range block.Elements {
 				if e.Type == "button" {
-					m.ButtonLabel, m.ButtonURL = e.Text.Text, e.URL
+					var label struct{ Text string }
+					if json.Unmarshal(e.Text, &label) != nil {
+						return failed("invalid_blocks")
+					}
+					m.ButtonLabel, m.ButtonURL = label.Text, e.URL
 				}
 			}
 		}

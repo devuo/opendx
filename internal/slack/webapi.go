@@ -153,6 +153,8 @@ func (a *WebAPI) OpenDM(ctx context.Context, id string) (string, error) {
 	return reply.Channel.ID, err
 }
 
+var escapeSlackText = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+
 func (a *WebAPI) PostMessage(ctx context.Context, channel string, message Message) error {
 	body := struct {
 		Channel string           `json:"channel"`
@@ -160,7 +162,12 @@ func (a *WebAPI) PostMessage(ctx context.Context, channel string, message Messag
 		Message
 	}{Channel: channel, Message: message}
 	if action := message.Action; action != nil {
-		body.Text += "\n<" + action.URL + "|" + action.Label + ">"
+		// Include the complete message in the fallback used for notifications
+		// and screen readers. Only the editable body is Slack markdown.
+		if message.Title != "" {
+			body.Text = escapeSlackText.Replace(message.Title) + "\n" + body.Text
+			body.Blocks = append(body.Blocks, map[string]any{"type": "header", "text": map[string]string{"type": "plain_text", "text": message.Title}})
+		}
 		// Role updates and a Nudge can share one DM. Slack limits each
 		// section to 3,000 characters, including the QA prefix.
 		const sectionLimit = 3000
@@ -169,8 +176,13 @@ func (a *WebAPI) PostMessage(ctx context.Context, channel string, message Messag
 			body.Blocks = append(body.Blocks, map[string]any{"type": "section", "text": map[string]string{"type": "mrkdwn", "text": string(text[:n])}})
 			text = text[n:]
 		}
+		if message.Context != "" {
+			body.Text += "\n" + escapeSlackText.Replace(message.Context)
+			body.Blocks = append(body.Blocks, map[string]any{"type": "context", "elements": []map[string]string{{"type": "plain_text", "text": message.Context}}})
+		}
+		body.Text += "\n<" + action.URL + "|" + action.Label + ">"
 		body.Blocks = append(body.Blocks, map[string]any{"type": "actions", "elements": []map[string]any{{
-			"type": "button", "url": action.URL, "action_id": "snapshot_link",
+			"type": "button", "style": "primary", "url": action.URL, "action_id": "snapshot_link",
 			"text": map[string]string{"type": "plain_text", "text": action.Label},
 		}}})
 	}

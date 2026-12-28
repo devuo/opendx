@@ -80,7 +80,7 @@ The simulator adds a browser-level rehearsal on top of the existing checks. It d
 | Scenario | Whole app over HTTP (`internal/app`) | MCP over streamable HTTP (`internal/app/mcp*_test.go`) | Simulator (`internal/sim`, `internal/slacksim`) | Playwright journey (`e2e/`) |
 | --- | --- | --- | --- | --- |
 | Switch OPENDX1–3 within one context and check publication for each | `TestQAPickerBoundary`, `TestHybridSandboxLocal` (slackqa tag) | | Loopback OIDC | `qa/runner.cjs` via [QA harness](slack-sandbox.md#switch-identities-in-chromium) |
-| Three isolated Respondents, publication after the third Response and suppression below three applicable ratings | | | Kickoff fixture with three eligible people | `three-sessions.spec.ts` (simulated Slack) |
+| Sender preview, personalized invitations, three isolated Respondents, publication after the third Response and suppression below three applicable ratings | | | Kickoff fixture with three eligible people | `three-sessions.spec.ts` (simulated Slack) |
 | Restart during a Snapshot, simultaneous final Responses with retries, restart after publication and session expiry | `TestSandboxConcurrentResponsesAcrossRestarts` | | | |
 | Persistent profiles, fresh OpenDX sign-in from invitation and results buttons, two pre-close denials and suppression for every viewer | | | Temporary HTTPS server and simulated Slack inboxes | [TestProfileJourneyLocal and TestProfileJourneyTuesdayLocal](slack-sandbox.md#follow-the-invitation-and-results-buttons-in-three-profiles) |
 | Scheduling and opening on the send date | `TestSnapshotScheduling`, `TestSnapshotOpensOnSendDateAndFreezesQuestionsAndPopulation` | | `TestResetAndAdvanceThroughSnapshotMilestones` | Steps 1–2 |

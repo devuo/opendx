@@ -47,12 +47,12 @@ func TestRoleNotifications(t *testing.T) {
 				}
 				return
 			}
-			if len(got) != 1 || !strings.Contains(got[0].Text, tc.want) {
+			if len(got) != 1 || !strings.Contains(got[0].Message(), tc.want) {
 				t.Fatalf("want one message containing %q, got %v", tc.want, got)
 			}
 			if tc.name == "Team overdue" {
-				if got[0].Text != "The deadline has passed. 2 of 3 Respondents have yet to answer." {
-					t.Fatalf("want counts only, got %q", got[0].Text)
+				if got[0].Message() != "The deadline has passed. 2 of 3 Respondents have yet to answer." {
+					t.Fatalf("want counts only, got %q", got[0].Message())
 				}
 				roles.OverdueAttempted = map[string]bool{"lead": true}
 				roles.Now = roles.Now.AddDate(0, 0, 1)
@@ -70,11 +70,43 @@ func TestTeamLeadRespondentGetsCombinedNotification(t *testing.T) {
 		Settings: Settings{Frequency: Daily, TeamFrequency: Daily, DeliveryTime: "09:00"}, Respondents: []Respondent{{Recipient: "lead"}}}
 	roles := RoleInput{PlanInput: in, Recipients: []RoleRecipient{{Recipient: "lead", Teams: []Participation{{Total: 4, Completed: 1}}}}}
 	got := PlanNotifications(roles)
-	if len(got) != 1 || !strings.Contains(got[0].Text, "1 of 4") || !strings.Contains(got[0].Text, "Please take the survey") || !got[0].Survey {
+	if len(got) != 1 || !strings.Contains(got[0].Message(), "1 of 4") || !strings.Contains(got[0].Message(), "Please take the survey") || got[0].Reminder == "" {
 		t.Fatalf("want a single combined message with survey link, got %v", got)
 	}
 	roles.AlreadyAttempted = map[Delivery]bool{got[0].Delivery: true}
 	if got := PlanNotifications(roles); len(got) != 0 {
 		t.Fatalf("replanned delivery: %v", got)
+	}
+}
+
+func TestReminderUsesLocalDeadline(t *testing.T) {
+	send := time.Date(2027, 1, 11, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct{ at, want string }{
+		{"2027-01-13T02:00:00Z", "Please take the survey by Friday, January 15."},
+		{"2027-01-15T02:00:00Z", "Please take the survey by tomorrow, Friday, January 15."},
+		{"2027-01-16T02:00:00Z", "Please take the survey today, Friday, January 15."},
+		{"2027-01-19T02:00:00Z", "The Friday, January 15 deadline has passed. You can still take the survey until the Snapshot closes."},
+	} {
+		now, _ := time.Parse(time.RFC3339, tc.at)
+		got := PlanNotifications(RoleInput{PlanInput: PlanInput{Now: now, SendDate: send, Deadline: send.AddDate(0, 0, 4), Open: true,
+			Settings: Settings{Frequency: Daily, DeliveryTime: "18:00"}, Respondents: []Respondent{{Recipient: "west", Timezone: "America/Los_Angeles"}}}})
+		if len(got) != 1 || got[0].Message() != tc.want {
+			t.Errorf("%s: want %q, got %+v", tc.at, tc.want, got)
+		}
+	}
+}
+
+func TestCombinedOverdueHasOneNotice(t *testing.T) {
+	send := time.Date(2027, 1, 11, 0, 0, 0, 0, time.UTC)
+	got := PlanNotifications(RoleInput{PlanInput: PlanInput{Now: send.AddDate(0, 0, 7), SendDate: send, Deadline: send.AddDate(0, 0, 4), Open: true,
+		Settings: Settings{Frequency: Daily}, Respondents: []Respondent{{Recipient: "lead"}}},
+		Organization: Participation{Total: 10, Completed: 6},
+		Recipients:   []RoleRecipient{{Recipient: "lead", Admin: true, Teams: []Participation{{Name: "Private", Total: 3, Completed: 2}}}}})
+	if len(got) != 1 {
+		t.Fatal(got)
+	}
+	text := got[0].Message()
+	if strings.Count(text, "deadline") != 1 || !strings.Contains(text, "1 of 3 Respondents has yet to answer") || strings.Contains(text, "Private") || !strings.Contains(text, "still take the survey") {
+		t.Fatal(text)
 	}
 }

@@ -371,7 +371,7 @@ func TestNextDeliveryTimeSkipsWeekendsAndDelivers(t *testing.T) {
 	console(t, s, "/advance", url.Values{"to": {delivery.At.Format(time.RFC3339)}})
 	reminders := 0
 	for _, m := range state(t, s).Messages {
-		if m.At.Equal(delivery.At) && strings.Contains(m.Text, "still open") {
+		if m.At.Equal(delivery.At) && m.ButtonLabel == "Take survey" && strings.Contains(m.Text, "Friday, January 15") {
 			reminders++
 		}
 	}

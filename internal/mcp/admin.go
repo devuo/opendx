@@ -289,7 +289,7 @@ type (
 		PreSnapshotMessage string `json:"pre_snapshot_message,omitempty"`
 	}
 	LifecycleMessagesInput struct {
-		Sender string `json:"sender,omitempty" jsonschema:"the Slack user ID the messages are sent on behalf of"`
+		Sender string `json:"sender,omitempty" jsonschema:"Slack user ID of the Person who authorized sending these messages on their behalf"`
 		Begins string `json:"begins" jsonschema:"the kickoff message"`
 		Closes string `json:"closes" jsonschema:"the close message"`
 	}
@@ -784,7 +784,7 @@ func (t tools) lifecycleTools(server *sdk.Server) {
 		},
 	})
 	addChange(server, t, adminChange[LifecycleMessagesInput]{
-		tool:   &sdk.Tool{Name: "set_lifecycle_messages", Title: "Set lifecycle messages", Description: "Set the kickoff and close messages and who they are sent on behalf of."},
+		tool:   &sdk.Tool{Name: "set_lifecycle_messages", Title: "Set lifecycle messages", Description: "Set invitation and results text. The sender also appears on reminders and progress updates. Obtain the sender’s permission before selecting them. Omit the sender to use the bot."},
 		action: "Update lifecycle messages",
 		run: func(ctx context.Context, _ *ent.Person, in LifecycleMessagesInput) (string, error) {
 			return "Lifecycle messages saved.", t.Survey.SetLifecycleMessages(ctx, survey.LifecycleMessages{Sender: in.Sender, Begins: in.Begins, Closes: in.Closes})

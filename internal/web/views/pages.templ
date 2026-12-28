@@ -62,7 +62,13 @@ templ SlackOutbox(deliveries []slack.Delivery) {
 				if delivery.SenderAvatarURL != "" {
 					<p class="break-all text-sm text-slate-600"><strong>Avatar</strong> { delivery.SenderAvatarURL }</p>
 				}
-				<p class="mt-2 whitespace-pre-wrap break-words">{ delivery.Text }</p>
+				if delivery.Title != "" {
+ <h2 class="mt-2 font-semibold">{ delivery.Title }</h2>
+ }
+ <p class="mt-2 whitespace-pre-wrap break-words">{ delivery.Text }</p>
+ if delivery.Context != "" {
+ <p class="my-2 text-sm text-slate-600">{ delivery.Context }</p>
+ }
 				if delivery.Action != nil {
 					<a class="text-indigo-600 underline" href={ templ.URL(delivery.Action.URL) }>{ delivery.Action.Label }</a>
 				}

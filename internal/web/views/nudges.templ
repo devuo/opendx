@@ -94,6 +94,7 @@ templ Nudges(p NudgesPage) {
 			}
 			<section class={ settingsCard }>
 				<h2 class="text-base font-semibold tracking-tight text-slate-900">Schedule a Nudge</h2>
+				<p class="mt-2 text-sm text-slate-600">Get each sender’s permission first. Slack shows their name and avatar alongside the app label.</p>
 				if p.Error != "" {
 					@formError("nudge-error", p.Error)
 				}

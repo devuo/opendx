@@ -112,6 +112,10 @@ func (s *SandboxClient) PostMessage(ctx context.Context, channel string, message
 	if !allowed {
 		return errors.New("channel outside Slack test roster")
 	}
-	message.Text = "[OpenDX QA] " + message.Text
+	if message.Title != "" && message.Action != nil {
+		message.Title = "[OpenDX QA] " + message.Title
+	} else {
+		message.Text = "[OpenDX QA] " + message.Text
+	}
 	return s.api.PostMessage(ctx, channel, message)
 }

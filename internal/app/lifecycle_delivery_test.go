@@ -29,6 +29,10 @@ func TestSnapshotKickoffDeliversToEachRespondent(t *testing.T) {
 				continue
 			}
 			count++
+			if !strings.Contains(delivery.Title, strings.Fields(p.Name)[0]) || !strings.Contains(delivery.Context, "Friday, January 15") ||
+				!strings.Contains(delivery.Context, "Comments show your name") || !strings.Contains(delivery.Text, "slows you down") {
+				t.Errorf("missing personalized kickoff, privacy or deadline: %+v", delivery)
+			}
 			if delivery.Action == nil || delivery.Action.Label != "Take survey" ||
 				delivery.Action.URL != h.URL+"/survey/"+snapshotID {
 				t.Errorf("missing survey button for %s: %+v", p.Name, delivery.Action)
@@ -102,7 +106,7 @@ func TestSnapshotCloseDeliversResultsToActivePeopleAfterRestart(t *testing.T) {
 	recipients := map[string]int{}
 	for _, delivery := range h.Slack.Outbox() {
 		if delivery.Action != nil && delivery.Action.Label == "View results" {
-			if delivery.Text != "The Snapshot has closed. Results are published." ||
+			if delivery.Title != "Snapshot results are ready" || !strings.Contains(delivery.Text, "Thank") || !strings.Contains(delivery.Context, "Team") ||
 				delivery.Action.URL != h.URL+"/results/"+snapshotID {
 				t.Errorf("unexpected close message: %+v", delivery)
 			}
@@ -168,7 +172,7 @@ func TestSnapshotLifecycleMessageEditingAndSender(t *testing.T) {
 		if delivery.Action.Label == "View results" {
 			wantText = form.Get("closes")
 		} else if delivery.Recipient == seed.People[0].SlackUserID {
-			wantText += "\n\nThe Snapshot is open. You can track participation in Snapshot settings."
+			wantText += "\n\nTrack Participation in Snapshot settings."
 		}
 		if delivery.Text != wantText || delivery.SenderName != sender.Name || delivery.SenderAvatarURL != avatar {
 			t.Errorf("unexpected message: %+v", delivery)
@@ -280,4 +284,28 @@ func TestKickoffPostAllowsUnrelatedWrite(t *testing.T) {
 	}
 	resume()
 	waitForDeliveries(t, h, countPeopleInTeams())
+}
+
+func TestScheduledReminderUsesChosenSender(t *testing.T) {
+	h := apptest.New(t)
+	c := admin(t, h)
+	sender := seed.People[1]
+	if res := c.PostForm(snapshotSettings+"/messages", url.Values{"sender": {sender.SlackUserID}, "begins": {"Let's begin"}, "closes": {"Thanks"}}); res.Status != http.StatusSeeOther {
+		t.Fatal(res.Status)
+	}
+	scheduleAndOpenForWeeks(t, h, c, "2")
+	waitForDeliveries(t, h, countPeopleInTeams())
+	if !strings.Contains(h.Slack.Outbox()[0].Context, "Friday, January 22") {
+		t.Fatal("missing second Friday")
+	}
+	if res := c.PostForm(snapshotSettings+"/reminders", url.Values{"frequency": {"daily"}, "delivery_time": {"13:30"}}); res.Status != http.StatusSeeOther {
+		t.Fatal(res.Status)
+	}
+	h.Clock.Set(time.Date(2027, 1, 12, 13, 30, 25, 0, time.UTC))
+	waitForDeliveries(t, h, 2*countPeopleInTeams())
+	for _, dm := range h.Slack.Outbox()[countPeopleInTeams():] {
+		if dm.SenderName != sender.Name {
+			t.Errorf("reminder from %q, want %q", dm.SenderName, sender.Name)
+		}
+	}
 }

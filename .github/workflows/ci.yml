@@ -92,8 +92,27 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate alert rules and scenarios
         run: make alerts
-      - name: Build image
-        run: docker build -t opendx:ci .
+      - name: Check Fly template in the release source archive
+        run: |
+          mkdir "$RUNNER_TEMP/opendx-source"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/opendx-source"
+          cd "$RUNNER_TEMP/opendx-source"
+          test -f slack-manifest.yaml
+          test ! -e fly.toml
+          test ! -e .opendx-secrets
+          python3 - <<'PY'
+          import tomllib
+          from pathlib import Path
+
+          config = tomllib.loads(Path("fly.toml.example").read_text())
+          assert config["build"]["dockerfile"] == "Dockerfile"
+          assert config["mounts"] == {"source": "opendx_data", "destination": "/data"}
+          assert config["env"]["OPENDX_DATABASE"] == "/data/opendx.db"
+          assert config["http_service"]["auto_stop_machines"] == "off"
+          assert config["http_service"]["auto_start_machines"] is False
+          PY
+      - name: Build image from the release source archive
+        run: docker build -t opendx:ci "$RUNNER_TEMP/opendx-source"
 
   models:
     runs-on: ubuntu-latest

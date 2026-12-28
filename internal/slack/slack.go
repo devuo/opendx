@@ -31,6 +31,8 @@ type LinkButton struct {
 }
 
 type Message struct {
+	Title           string      `json:"-"`
+	Context         string      `json:"-"`
 	Action          *LinkButton `json:"-"`
 	Text            string      `json:"text"`
 	SenderName      string      `json:"username,omitempty"`

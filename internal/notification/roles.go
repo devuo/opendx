@@ -27,8 +27,19 @@ type RoleInput struct {
 
 type RoleDelivery struct {
 	Delivery
-	Kind, Text string
-	Survey     bool
+	Kind, RoleText, Reminder string
+}
+
+// Message keeps the role update intact when a Nudge replaces a reminder
+// or a Response arrives while the DM is opening.
+func (d RoleDelivery) Message() string {
+	if d.RoleText == "" {
+		return d.Reminder
+	}
+	if d.Reminder == "" {
+		return d.RoleText
+	}
+	return d.RoleText + "\n\n" + d.Reminder
 }
 
 // PlanNotifications combines due role updates and survey reminders into one message per Person and local day.
@@ -49,15 +60,16 @@ func PlanNotifications(in RoleInput) []RoleDelivery {
 			continue
 		}
 		delivery := Delivery{Recipient: recipient.Recipient, Day: day.Format(time.DateOnly)}
+		update := RoleDelivery{Delivery: delivery, Kind: kind, RoleText: message}
 		if reminders[delivery] {
-			message += "\n\n" + ReminderText
+			update.Reminder = delivery.reminderText(in.Deadline, true)
 		}
-		due = append(due, RoleDelivery{Delivery: delivery, Kind: kind, Text: message, Survey: reminders[delivery]})
+		due = append(due, update)
 		delete(reminders, delivery)
 	}
 	for _, reminder := range surveyReminders {
 		if reminders[reminder] {
-			due = append(due, RoleDelivery{Delivery: reminder, Kind: "reminder", Text: ReminderText, Survey: true})
+			due = append(due, RoleDelivery{Delivery: reminder, Kind: "reminder", Reminder: reminder.reminderText(in.Deadline, false)})
 		}
 	}
 	return due
@@ -68,7 +80,7 @@ func roleMessage(in RoleInput, recipient RoleRecipient, day time.Time) (string, 
 	switch {
 	case !in.Open && day.Equal(in.SendDate.AddDate(0, 0, -7)):
 		if recipient.Admin {
-			kind, message = "admin", "The Snapshot opens in 7 days. Review its settings before kickoff."
+			kind, message = "admin", "The Snapshot opens on "+in.SendDate.Format("Monday, January 2")+". Review the questions and eligible Respondents in Snapshot settings."
 		}
 		if len(recipient.Teams) > 0 && in.HasPrevious && in.Settings.PreSnapshotEnabled {
 			if message != "" {
@@ -81,7 +93,7 @@ func roleMessage(in RoleInput, recipient RoleRecipient, day time.Time) (string, 
 		}
 	case in.Open && day.Equal(in.SendDate):
 		if recipient.Admin && in.KickoffAttempts[recipient.Recipient].IsZero() {
-			kind, message = "admin", AdminKickoffText
+			kind, message = "admin", "The Snapshot is open. "+AdminKickoffText
 		}
 	case in.Open && day.After(in.SendDate):
 		overdue := day.After(in.Deadline)
@@ -90,7 +102,7 @@ func roleMessage(in RoleInput, recipient RoleRecipient, day time.Time) (string, 
 			if overdue {
 				message = "The deadline has passed. Please close the Snapshot."
 			} else {
-				message = fmt.Sprintf("Snapshot progress: %d of %d Respondents have answered.", in.Organization.Completed, in.Organization.Total)
+				message = "Snapshot progress: " + in.Organization.progress(false)
 			}
 		}
 		teamUpdate := in.Settings.TeamFrequency == Daily || (in.Settings.TeamFrequency == EveryOtherDay && alternateWeekday(in.SendDate, day))
@@ -103,14 +115,17 @@ func roleMessage(in RoleInput, recipient RoleRecipient, day time.Time) (string, 
 					message += "\n\n"
 				}
 				if overdue {
-					message += fmt.Sprintf("The deadline has passed. %d of %d Respondents have yet to answer.", team.Total-team.Completed, team.Total)
+					if kind == "" {
+						message += "The deadline has passed. "
+					}
+					message += team.progress(true)
 					kind = "team_overdue"
 				} else {
 					label := "Team progress"
 					if team.Name != "" {
 						label = slackText.Replace(team.Name)
 					}
-					message += fmt.Sprintf("%s: %d of %d Respondents have answered.", label, team.Completed, team.Total)
+					message += label + ": " + team.progress(false)
 				}
 				if kind == "" {
 					kind = "team_lead"
@@ -121,6 +136,21 @@ func roleMessage(in RoleInput, recipient RoleRecipient, day time.Time) (string, 
 	return kind, message
 }
 
-const AdminKickoffText = "The Snapshot is open. You can track participation in Snapshot settings."
+func (p Participation) progress(overdue bool) string {
+	count, action := p.Completed, "answered"
+	if overdue {
+		count, action = p.Total-p.Completed, "yet to answer"
+	}
+	noun, verb := "Respondents", "have"
+	if p.Total == 1 {
+		noun = "Respondent"
+	}
+	if count == 1 {
+		verb = "has"
+	}
+	return fmt.Sprintf("%d of %d %s %s %s.", count, p.Total, noun, verb, action)
+}
+
+const AdminKickoffText = "Track Participation in Snapshot settings."
 
 var slackText = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")

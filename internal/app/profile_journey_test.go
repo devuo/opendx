@@ -171,7 +171,7 @@ func runProfileJourney(t *testing.T, live bool, now time.Time) {
 		a.Handler().ServeHTTP(w, r)
 	})
 	if sim != nil {
-		link := template.Must(template.New("dm").Parse(`<article>{{.Text}}<a target="_blank" href="{{.ButtonURL}}">{{.ButtonLabel}}</a></article>`))
+		link := template.Must(template.New("dm").Parse(`<article><h2>{{.Title}}</h2>{{.Text}}<p>{{.Context}}</p><a target="_blank" href="{{.ButtonURL}}">{{.ButtonLabel}}</a></article>`))
 		for i, id := range cfg.SlackTestUsers {
 			inboxes[i] = cfg.BaseURL + "/inbox/" + id
 			mux.HandleFunc("GET /inbox/"+id, func(w http.ResponseWriter, r *http.Request) {

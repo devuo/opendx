@@ -79,7 +79,7 @@ func TestWebAPIClientAgainstLoopbackFake(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = api.PostMessage(ctx, channel, slack.Message{
-		Text: "The Snapshot has begun.", SenderName: "Person 2",
+		Title: "Welcome", Context: "Due Friday", Text: "The Snapshot has begun.", SenderName: "Person 2",
 		Action: &slack.LinkButton{Label: "Take survey", URL: "http://localhost:8080/survey/1"},
 	})
 	if err != nil {
@@ -90,7 +90,7 @@ func TestWebAPIClientAgainstLoopbackFake(t *testing.T) {
 		t.Fatalf("got %d delivered messages, want 1", len(messages))
 	}
 	m := messages[0]
-	if m.Recipient != people[0].ID || m.Text != "The Snapshot has begun." || m.SenderName != "Person 2" ||
+	if m.Title != "Welcome" || m.Context != "Due Friday" || m.Recipient != people[0].ID || m.Text != "The Snapshot has begun." || m.SenderName != "Person 2" ||
 		m.ButtonLabel != "Take survey" || m.ButtonURL != "http://localhost:8080/survey/1" {
 		t.Errorf("unexpected delivered message: %+v", m)
 	}

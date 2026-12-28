@@ -9,6 +9,8 @@ import (
 	"github.com/devuo/opendx/internal/clock"
 	"github.com/devuo/opendx/internal/ent"
 	"github.com/devuo/opendx/internal/ent/notificationdelivery"
+	"github.com/devuo/opendx/internal/ent/person"
+	"github.com/devuo/opendx/internal/ent/respondent"
 	"github.com/devuo/opendx/internal/ent/snapshot"
 	"github.com/devuo/opendx/internal/slack"
 	"github.com/devuo/opendx/internal/survey"
@@ -39,6 +41,11 @@ func deliverLifecycleNotifications(ctx context.Context, client *ent.Client, surv
 	if err != nil {
 		return err
 	}
+	// Resolve presentation data before claiming a delivery. A lookup failure
+	// must leave it safe to retry. Only one Snapshot can be open at a time.
+	var kickoffID int
+	var deadline string
+	names := make(map[string]string)
 	var expiredSnapshot int
 	for _, delivery := range pending {
 		if delivery.Kind == notificationdelivery.KindKickoff && delivery.SnapshotID == expiredSnapshot {
@@ -46,6 +53,26 @@ func deliverLifecycleNotifications(ctx context.Context, client *ent.Client, surv
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		message := notificationMessage(delivery, baseURL)
+		if delivery.Kind == notificationdelivery.KindKickoff {
+			if delivery.SnapshotID != kickoffID {
+				row, err := client.Snapshot.Get(ctx, delivery.SnapshotID)
+				if err != nil {
+					return err
+				}
+				people, err := client.Respondent.Query().Where(respondent.SnapshotIDEQ(row.ID)).QueryPerson().Select(person.FieldSlackUserID, person.FieldName).All(ctx)
+				if err != nil {
+					return err
+				}
+				for _, p := range people {
+					names[p.SlackUserID] = p.Name
+				}
+				deadline = survey.KickoffContext(survey.SnapshotDeadline(row.SendDate, row.Weeks))
+				kickoffID = row.ID
+			}
+			message.Title = survey.KickoffTitle(names[delivery.Recipient])
+			message.Context = deadline
 		}
 		channel, err := workspace.OpenDM(ctx, delivery.Recipient)
 		if errors.Is(err, slack.ErrRateLimited) {
@@ -70,7 +97,7 @@ func deliverLifecycleNotifications(ctx context.Context, client *ent.Client, surv
 				expiredSnapshot = delivery.SnapshotID
 				return nil
 			}
-			return postClaimed(ctx, client, workspace, channel, notificationMessage(delivery, baseURL), []*ent.NotificationDelivery{delivery}, sent, log)
+			return postClaimed(ctx, client, workspace, channel, message, []*ent.NotificationDelivery{delivery}, sent, log)
 		}
 		if delivery.Kind == notificationdelivery.KindKickoff {
 			err = surveys.WithCloseGuard(ctx, post)
@@ -124,6 +151,8 @@ func notificationMessage(delivery *ent.NotificationDelivery, baseURL string) sla
 		Action: &slack.LinkButton{Label: "Take survey", URL: fmt.Sprintf("%s/survey/%d", baseURL, delivery.SnapshotID)},
 	}
 	if delivery.Kind == notificationdelivery.KindClose {
+		message.Title = survey.CloseTitle
+		message.Context = survey.CloseContext
 		message.Action = &slack.LinkButton{Label: "View results", URL: fmt.Sprintf("%s/results/%d", baseURL, delivery.SnapshotID)}
 	}
 	return message

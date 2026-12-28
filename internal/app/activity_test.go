@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/devuo/opendx/internal/apptest"
-	"github.com/devuo/opendx/internal/notification"
 	"github.com/devuo/opendx/internal/seed"
 )
 
@@ -114,7 +113,7 @@ func sendDay(t *testing.T, h *apptest.Harness, at time.Time, people int) int {
 	// it appended to their own Notification instead.
 	reminded := 0
 	for _, dm := range h.Slack.Outbox()[before:] {
-		if dm.Text == notification.ReminderText {
+		if dm.Action != nil && dm.Action.Label == "Take survey" && !strings.Contains(dm.Text, "\n\n") {
 			reminded++
 		}
 	}

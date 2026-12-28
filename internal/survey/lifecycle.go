@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/devuo/opendx/internal/db"
@@ -11,6 +12,7 @@ import (
 	"github.com/devuo/opendx/internal/ent/notificationdelivery"
 	"github.com/devuo/opendx/internal/ent/person"
 	"github.com/devuo/opendx/internal/ent/respondent"
+	"github.com/devuo/opendx/internal/ent/setting"
 	"github.com/devuo/opendx/internal/notification"
 )
 
@@ -19,6 +21,42 @@ type LifecycleMessages struct {
 }
 
 const LifecycleMessageLimit = 3000
+
+const (
+	DefaultBegins = "What helps you do your best work? Tell us what slows you down and what we should improve next."
+	DefaultCloses = "Thank you for sharing your feedback. See what’s working well and where people are running into friction."
+	CloseTitle    = "Snapshot results are ready"
+	CloseContext  = "Review the results with your Team and choose one thing to improve."
+)
+
+func KickoffTitle(name string) string {
+	// Slack headers are limited to 150 characters. Never split a long name.
+	if parts := strings.Fields(name); len(parts) > 0 && utf8.RuneCountInString(parts[0]) <= 100 {
+		return "👋 " + parts[0] + ", your Snapshot is open"
+	}
+	return "👋 Your Snapshot is open"
+}
+
+func KickoffContext(deadline time.Time) string {
+	date := "on the Snapshot deadline"
+	if !deadline.IsZero() {
+		date = deadline.Format("Monday, January 2")
+	}
+	return "Due " + date + " · Ratings appear in groups. Comments show your name."
+}
+
+// Upgrade the original built-in copy without rewriting saved custom messages
+// or text already queued for delivery.
+func lifecycleMessages(set *ent.Setting) LifecycleMessages {
+	m := LifecycleMessages{Sender: set.LifecycleSender, Begins: set.LifecycleBegins, Closes: set.LifecycleCloses}
+	if m.Begins == setting.DefaultLifecycleBegins {
+		m.Begins = DefaultBegins
+	}
+	if m.Closes == setting.DefaultLifecycleCloses {
+		m.Closes = DefaultCloses
+	}
+	return m
+}
 
 var (
 	ErrLifecycleMessageText = errors.New("Enter both lifecycle messages, up to 3,000 characters each.")
@@ -30,7 +68,7 @@ func (s *Service) LifecycleMessages(ctx context.Context) (LifecycleMessages, err
 	if err != nil {
 		return LifecycleMessages{}, err
 	}
-	return LifecycleMessages{Sender: set.LifecycleSender, Begins: set.LifecycleBegins, Closes: set.LifecycleCloses}, nil
+	return lifecycleMessages(set), nil
 }
 
 func (s *Service) SetLifecycleMessages(ctx context.Context, messages LifecycleMessages) error {
@@ -77,9 +115,10 @@ func queueLifecycleNotifications(ctx context.Context, tx *ent.Tx, snapshotID int
 	}
 
 	query := tx.Person.Query().Where(person.DeactivatedEQ(false))
-	text := set.LifecycleCloses
+	messages := lifecycleMessages(set)
+	text := messages.Closes
 	if kind == notificationdelivery.KindKickoff {
-		text = set.LifecycleBegins
+		text = messages.Begins
 		query = tx.Respondent.Query().Where(respondent.SnapshotIDEQ(snapshotID)).QueryPerson()
 	}
 	recipients, err := query.Select(person.FieldSlackUserID, person.FieldAdmin).All(ctx)

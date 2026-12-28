@@ -1,6 +1,6 @@
 # opendx development tasks. Run `make help` for the list.
 
-TAILWIND_VERSION := v4.1.11
+TAILWIND_VERSION := v4.3.5
 TAILWIND := bin/tailwindcss-$(TAILWIND_VERSION)
 
 UNAME_S := $(shell uname -s)
@@ -69,9 +69,9 @@ check: generate css migration-check ## Check Go, migrations and generated files 
 	go test ./...
 	git diff --exit-code
 
-TLA_VERSION := v1.7.4
+TLA_VERSION := v1.8.0
 TLA_JAR := bin/tla2tools-$(TLA_VERSION).jar
-TLA_SHA256 := 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+TLA_SHA256 := 660e7b331afbf57249801377f8352d12d953c838bf94e1dedd6b4c42bc6766c8
 TLC := java -XX:+UseParallelGC -Xmx512m -cp $(TLA_JAR) tlc2.TLC -workers 1
 
 $(TLA_JAR):

@@ -1,15 +1,15 @@
-# Response anonymity is enforced in the application, not the database
+# Enforce Response anonymity in the application
 
-Responses are stored linked to the Respondent. Anonymity is enforced only by the application:
+SQLite links each Response to its Respondent. The application enforces anonymity across the web app, CSV exports and MCP.
 
-- the Minimum group size (3) applies to every aggregate,
-- no web view or MCP tool returns individual answers,
-- Limited Comment visibility is respected.
+- Require at least three applicable Responses for each aggregate.
+- Never return individual answers.
+- In the web app and MCP, everyone with results access sees Global Comments. Only the author’s recorded Team and its current direct parent see Limited Comments. CSV exports omit Comment text.
 
-CSAT Comments show the author's name. On an item whose Audience includes a self-reported Attribute rule, a viewer who knows the rule can sometimes infer the author's Attribute answer. The Respondent must confirm that possibility before saving a Comment on such an item. Global and Limited visibility still apply, and rating aggregates still require the Minimum group size.
+Comments identify their authors. If a CSAT item’s Audience depends on a self-reported Attribute, viewers who know the rule may infer the author’s answer. Require the Respondent to acknowledge this risk before saving a Comment. The same visibility and rating thresholds apply.
 
 ## Operator responsibilities
 
 - Tell Respondents that database operators can see individual answers.
 - Restrict access to SQLite files, backups and exports.
-- Never record a survey submission payload together with the Person in logs or traces.
+- Never log or trace a survey submission payload together with the Person.

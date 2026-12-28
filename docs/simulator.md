@@ -1,12 +1,6 @@
 # Release simulator
 
-The release simulator (`cmd/opendx-sim`) runs the real OpenDX app on your machine against:
-
-- a **disposable fixture database**, which you can reset whenever you like,
-- a **fake clock** that only moves when you tell it to, so you can jump straight to Snapshot milestones,
-- a **loopback fake Slack** (`internal/slacksim`). OpenDX's real Slack Web API client (`slack.WebAPI`) talks to it, and so does OpenDX's real Sign in with Slack code. The whole-app test harness signs in through this same fake.
-
-Use it to rehearse a release before a real deploy: you see the Slack requests OpenDX makes, and you open the links it delivers in a real browser. It is a development tool. It is not in the Docker image and never runs on Fly.
+The simulator runs OpenDX with disposable SQLite data, a clock you control and a local Slack provider (`internal/slacksim`). Use the console to inspect Slack requests and open survey invitations. The simulator runs locally and is excluded from the production image.
 
 ## Run it
 
@@ -14,73 +8,74 @@ Use it to rehearse a release before a real deploy: you see the Slack requests Op
 make sim
 ```
 
-The `make sim` task starts three servers:
-
-| Server | URL | What it is |
+| Server | URL | Purpose |
 | --- | --- | --- |
-| Console | http://localhost:8081 | Scenario controls, delivered Slack DMs, captured Slack requests |
-| OpenDX | http://localhost:8080 | The real app, with Sign in with Slack turned on and the dev login turned off |
-| Fake Slack | http://localhost:8082 | OpenID Connect provider and Web API (`users.list`, `conversations.open`, `chat.postMessage`) |
+| Console | http://localhost:8081 | Scenario controls, delivered DMs and Slack requests |
+| OpenDX | http://localhost:8080 | Sign in with Slack enabled, dev login disabled |
+| Fake Slack | http://localhost:8082 | OpenID Connect and Web API (`users.list`, `conversations.open`, `chat.postMessage`) |
 
-The scenario lives in `./data/sim`: the SQLite database plus `state.json`, which holds the fixture, the clock and the session secret. `make sim-reset` throws it away and starts the default fixture again. Without `-reset`, the simulator only resumes a scenario it saved itself. If the directory holds anything else, such as the `make dev` database in `./data` or a damaged `state.json`, it refuses to start and deletes nothing. Run `go run ./cmd/opendx-sim -h` to see the flags (directory, addresses, fixture).
+`./data/sim` holds SQLite and `state.json` with the fixture, clock and session secret. Keep this directory private. Without `-reset`, the simulator resumes only its own valid scenarios. It leaves unrelated data such as the `make dev` database in `./data` or a damaged state file untouched and refuses startup.
+
+**`make sim-reset` deletes the scenario** and starts the default fixture. Run `go run ./cmd/opendx-sim -h` for directory, address and fixture flags.
 
 ## Console
 
-- **Fixture**: pick a fixture and press **Reset scenario**. A reset deletes the database, clears captured Slack traffic and sets the clock back to the fixture's start.
-- **Restart OpenDX**: waits for any queued results DMs, then stops OpenDX and starts it again on the same database and clock. Browser sessions survive, because the session secret is part of the scenario. Restarting the `opendx-sim` process also resumes the scenario. Captured Slack traffic is kept in memory, so it survives **Restart OpenDX** but starts empty when the process restarts.
-- **Time**: one button per upcoming Snapshot milestone, plus **+1 minute**, **+1 hour** and **+1 day**. The clock only moves forward, in whole minutes. Each step waits until OpenDX's scheduler has finished processing the new time, including the hourly People sync when it falls due (it runs first, in the same pass), so the console shows the result straight away and repeated runs give the same result. A step also waits first for any delivery OpenDX started outside its scheduler ticks, such as the results DMs after an Admin closes the Snapshot, so those DMs carry the time of the close. A jump runs a single scheduler pass at the new time, the same as a Machine that was down for that long.
-  - **Send date**: the Draft Snapshot opens and kickoff DMs go out.
-  - **Next delivery time**: the next time the Notification planner can deliver. For a Draft, that's the delivery time on the Monday a week before the send date (the Admin's 7-day notice). For an Open Snapshot, it's the next weekday delivery time after kickoff day (reminders, Team lead updates and Admin progress). The planner never delivers on Saturdays or Sundays. The fake Slack gives every Person the UTC timezone.
-  - **Deadline passed**: the day after the Friday deadline, when post-deadline Notifications can go out.
-- **Slack rate limits**: the fake Slack answers the next *n* `chat.postMessage` requests with HTTP 429 and `Retry-After: 60`. OpenDX leaves the Notification pending and retries it on the next scheduler tick. Press **+1 minute** to see the retry under **Slack requests**.
-- **Delivered Slack DMs**: every message the fake Slack accepted, newest first, with its link button. Open a link in your browser the way a Respondent would.
-- **Slack requests**: every Web API request, with its status, its JSON body and the response.
-- `GET /api/state` returns the same information as JSON.
+- **Reset scenario** deletes the database, clears Slack traffic and resets the clock to the selected fixture’s start.
+- **Restart OpenDX** waits for queued results DMs and restarts the app with its database, clock, session secret and captured Slack traffic. Browser sessions survive. Restarting the simulator process also resumes the scenario but clears in-memory traffic.
+- **Slack rate limits** makes the provider return HTTP 429 and `Retry-After: 60` for the next *n* `chat.postMessage` requests. OpenDX keeps the Notification pending. Press **+1 minute** and check **Slack requests** for the retry.
+- **Delivered Slack DMs** lists accepted messages newest first. Follow a button to open the survey or results.
+- **Slack requests** shows each Web API request, status, JSON body and response. Get console state as JSON with `GET /api/state`.
+
+### Advance time
+
+Use **+1 minute**, **+1 hour**, **+1 day** or a milestone. The clock moves forward in whole minutes. Before advancing, the simulator waits for deliveries outside scheduler ticks so results DMs keep the Admin’s close time.
+
+Each jump runs one scheduler pass at the destination, simulating downtime. Any due hourly People sync runs first. The console waits for the pass to finish.
+
+| Milestone | Effect |
+|---|---|
+| **Send date** | Opens the Draft and sends kickoff DMs. |
+| **Next delivery time** | For a Draft, the Admin notice on the Monday one week before opening. For an Open Snapshot, the next weekday delivery after kickoff day for reminders, Team lead updates and Admin progress. All simulated People use UTC. Scheduled deliveries skip weekends. |
+| **Deadline passed** | Advances to the day after the Friday deadline. Scheduled post-deadline Notifications can go out on weekdays. |
 
 ### Signing in
 
-OpenDX's **Sign in with Slack** sends you to the fake Slack. If your browser isn't signed in to the fake Slack yet, it shows a picker of the workspace's active People. Choose someone and you go straight back to OpenDX. **Sign out of the fake Slack** in the console clears that choice. Sign out of OpenDX too before you sign in as someone else, or use a private window. Ada Moreno, the first seeded Person, is the bootstrap Admin, so she becomes Admin the first time she signs in.
+Choose **Sign in with Slack** and select an active Person. Ada Moreno is the bootstrap Admin. The provider remembers your choice. To switch accounts, sign out of OpenDX and select **Sign out of the fake Slack** in the console, or use a private window.
 
-When you open **Take survey** or **View results** from a DM while signed out, Sign in with Slack returns you directly to that Snapshot’s survey or results in the same tab.
+When signed out, open **Take survey** or **View results** from a DM. Sign-in returns to that Snapshot’s survey or results in the same tab.
 
 ## Fixtures
 
-Every fixture starts from the seeded organization: the Teams, People and published past Snapshots from `internal/seed`, with the same People in the fake Slack directory. The clock starts at Monday 2027-01-04 09:00 UTC.
+All fixtures use Teams, People and published Snapshots from `internal/seed`, with matching Slack profiles. The clock starts Monday 2027-01-04 at 09:00 UTC.
 
 | Fixture | Starting point |
 | --- | --- |
-| `kickoff` (default) | A Draft Snapshot is scheduled for Monday 2027-01-11, with a one-week window and daily Respondent reminders at 09:00. |
-| `open` | `kickoff` advanced to its send date: the Snapshot is Open and all 18 Respondents have their kickoff DM. |
-| `seeded` | Only the seeded organization and its past Snapshots. No Snapshot is scheduled. |
+| `kickoff` (default) | One-week Draft scheduled for Monday 2027-01-11 with daily Respondent reminders at 09:00. |
+| `open` | `kickoff` advanced to opening. All 18 Respondents have invitations. |
+| `seeded` | Seeded organization and past Snapshots only. |
 
 ## The Playwright journey
-
-`e2e/` holds a Playwright journey that rehearses one release in Chromium. It starts the simulator on a fresh temporary directory, using fixed ports 18080–18082 on `localhost` (the same host name a person uses, so Sign in with Slack cookies work as they do by hand), and then:
-
-1. resets to `kickoff` and has the fake Slack rate-limit the next `chat.postMessage`,
-2. advances to the send date: the kickoff gets a 429, nothing is delivered, and the request log shows `Retry-After`,
-3. advances one minute: OpenDX retries, and all 18 kickoff DMs arrive,
-4. restarts OpenDX: the clock, the Snapshot and the DMs are unchanged,
-5. has three Respondents each open their kickoff DM's **Take survey** link, sign in through the fake Slack and answer every survey step,
-6. advances past the deadline. Ada signs in, sees **Close the Snapshot** under **Needs attention**, opens Snapshot settings and sees 3 of 18 Responses in the Participation bar. She closes the Snapshot, returns to Overview and uses the sidebar to reach the newly published Results,
-7. checks that all 20 People get a **View results** DM, then opens one link: the new Snapshot's Drivers results show an Experience Index from three Responses.
-
-Run it with:
 
 ```sh
 make e2e
 ```
 
-The first run installs `@playwright/test` and Chromium. CI runs the journey in the `e2e` job.
+The first run installs `@playwright/test` and Chromium. CI runs the `e2e` job. The journey uses a fresh temporary directory and `localhost` ports 18080–18082 to match manual sign-in cookie behavior.
+
+1. Reset to `kickoff` and rate-limit the next `chat.postMessage`.
+2. Advance to the send date. Verify HTTP 429, zero deliveries and `Retry-After` in the request log.
+3. Advance one minute. Verify all 18 invitations arrive after retry.
+4. Restart OpenDX. Check the clock, Snapshot and DMs remain unchanged.
+5. Have three Respondents open **Take survey**, sign in and complete every step.
+6. Advance past the deadline. Ada signs in, opens **Close the Snapshot** under **Needs attention** and verifies 3 of 18 Responses in Snapshot settings. She closes the Snapshot, returns to Overview and opens Results from the sidebar.
+7. Verify all 20 People receive **View results**. Follow a link and check the new Snapshot’s Drivers page shows an Experience Index from three Responses.
 
 ## Scenario coverage
-
-The simulator adds a browser-level rehearsal on top of the existing checks. It doesn't replace them. Each layer tests through the highest seam it can reach (see AGENTS.md).
 
 | Scenario | Whole app over HTTP (`internal/app`) | MCP over streamable HTTP (`internal/app/mcp*_test.go`) | Simulator (`internal/sim`, `internal/slacksim`) | Playwright journey (`e2e/`) |
 | --- | --- | --- | --- | --- |
 | Switch OPENDX1–3 within one context and check publication for each | `TestQAPickerBoundary`, `TestHybridSandboxLocal` (slackqa tag) | | Loopback OIDC | `qa/runner.cjs` via [QA harness](slack-sandbox.md#switch-identities-in-chromium) |
-| Sender preview, personalized invitations, three isolated Respondents, publication after the third Response and suppression below three applicable ratings | | | Kickoff fixture with three eligible people | `three-sessions.spec.ts` (simulated Slack) |
+| Sender preview, personalized invitations, three isolated Respondents, publication after the third Response and suppression below three applicable ratings | | | `kickoff` with three eligible People | `three-sessions.spec.ts` (simulated Slack) |
 | Restart during a Snapshot, simultaneous final Responses with retries, restart after publication and session expiry | `TestSandboxConcurrentResponsesAcrossRestarts` | | | |
 | Persistent profiles, fresh OpenDX sign-in from invitation and results buttons, two pre-close denials and suppression for every viewer | | | Temporary HTTPS server and simulated Slack inboxes | [TestProfileJourneyLocal and TestProfileJourneyTuesdayLocal](slack-sandbox.md#follow-the-invitation-and-results-buttons-in-three-profiles) |
 | Scheduling and opening on the send date | `TestSnapshotScheduling`, `TestSnapshotOpensOnSendDateAndFreezesQuestionsAndPopulation` | | `TestResetAndAdvanceThroughSnapshotMilestones` | Steps 1–2 |
@@ -91,14 +86,14 @@ The simulator adds a browser-level rehearsal on top of the existing checks. It d
 | Sign in with Slack | `TestSignInWithSlack` and the other `auth_test.go` tests | `TestMCPClientAuthorizesThroughSlackAndListsTools`, `TestMCPAuthorizationRefusesPeopleWhoCantSignIn` | `TestAuthorizeLetsABrowserChooseWhoIsSignedIn`, `TestDeliveredLinkOpensInABrowser` | Steps 5–7 |
 | Signed-in navigation | `TestShellShowsTheManageGroupOnlyToAdmins`, `TestShellMenuButtonOpensADrawerWithEverySection` | | | Step 6 checks mobile drawer focus, dismissal and resize |
 | Admin forms at 320 and 390 px | `TestAdminValidationKeepsDraft` | | `open` fixture | `admin-forms.spec.ts` checks tooltip dismissal, validation from Preview and retained schedule and Nudge drafts |
-| Overview after sign-in and close | `TestOverviewRunningAndClosed` | | | Step 6 checks the close action in Needs attention, the Participation bar in Snapshot settings, cancelling and confirming publication, the redirect to Overview and sidebar navigation to the newly published Results |
+| Overview after sign-in and close | `TestOverviewRunningAndClosed` | | | Step 6 checks Needs attention, Participation, cancellation, publication, Overview redirect and Results navigation |
 | Keyboard access, accessible names, contrast and horizontally scrollable tables | | | `open` fixture | `accessibility.spec.ts` runs axe-core and checks keyboard focus in Chromium. |
 | Survey and Heatmap at 320, 390 and 1280 px | `TestSurveyStepCountFollowsCSATAudience`, `TestHeatmapDataTypesByTeamAndHRAttribute` | `TestMCPHeatmapMatchesTheWebApp` | `open` fixture | `responsive.spec.ts` checks touch and keyboard input, focus, saved ratings after Back, navigation, range labels and scrolling within the Heatmap |
 | Resume a survey, confirm a CSAT Comment and correct Allocation totals | `TestSurveyResumeAndCompletionNavigation`, `TestSurveyStepCountFollowsCSATAudience`, `TestCSATStepTakesOptionalCommentsAndPublishesResults`, `TestAllocationStepRefusesTotalsOtherThan100` | | `kickoff` fixture | `survey-completion.spec.ts` checks touch and keyboard opt-in, removal, missing confirmation, restored visibility after Back and the completion link |
-| Survey completion | `survey_test.go`, `TestAdminTracksResponsesByFrozenTeam`, `TestLastResponseClosesSnapshotBeforeDeadline` | | | Step 5, in a real browser with htmx and Alpine |
+| Survey completion | `survey_test.go`, `TestAdminTracksResponsesByFrozenTeam`, `TestLastResponseClosesSnapshotBeforeDeadline` | | | Step 5 with htmx and Alpine |
 | Earliest close and results DMs | `TestTwoWeekSnapshotCanCloseAfterFirstFriday`, `TestSnapshotCanCloseAtExactlyNinetyPercentParticipation`, `TestSnapshotCloseDeliversResultsToActivePeopleAfterRestart` | `TestMCPDestructiveToolsNeedConfirm`, `TestMCPCanCloseSnapshotEarlyAtHighParticipation` | `TestResetAndAdvanceThroughSnapshotMilestones` (Deadline passed milestone), `TestCloseDeliversResultsBeforeNextConsoleAction` (immediate advance or restart) | Steps 6–7 |
 | Published results and the Minimum group size | `TestDriversResultsPublishOnClose` and the other results tests | `TestMCPDriverResultsMatchTheWebApp`, `mcp_results_test.go` | | Step 7 |
 | Reminders, Team lead updates and Nudges | `reminders_test.go`, `role_notifications_test.go`, `nudges_test.go` | `mcp_admin_test.go` (scheduling Nudges) | `TestNextDeliveryTimeSkipsWeekendsAndDelivers` | |
 | Repeatable rehearsals (People sync and Snapshot tick in one pass) | | | `TestIdenticalRehearsalsMakeTheSameSlackRequests` | Run-to-run |
 
-These are not rehearsed by the simulator: the real Slack app and its manifest scopes, Fly deploys, volumes, Litestream and Sentry. Verify them separately before deployment.
+Before deployment, verify real Slack installation and scopes, Fly deployment and volumes, Litestream and Sentry separately.

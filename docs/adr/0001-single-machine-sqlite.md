@@ -1,10 +1,10 @@
-# One Fly Machine with SQLite on a volume; no horizontal scaling
+# Run one Fly Machine with SQLite
 
-OpenDX runs as exactly one Fly Machine, with its SQLite database on a mounted volume at `/data`. Notifications, Nudges and the Slack sync run on a scheduler inside that same process. A second Machine would run an independent scheduler and use a separate database. This could duplicate Notifications and split Responses.
+OpenDX stores SQLite on a volume mounted at `/data`. The same process schedules Notifications, Nudges and Slack syncs. A second Machine would run its own scheduler against a separate database, risking duplicate Notifications and split Responses.
 
 ## Consequences
 
-- The [Fly template](../../fly.toml.example) disables automatic stops. It sets no Machine count limit. Deploy with `--ha=false` and verify exactly one Machine and its attached volume after each deploy.
+- The [Fly template](../../fly.toml.example) disables automatic stops but leaves the Machine count uncapped. Deploy with `--ha=false`. After each deploy, verify that exactly one Machine exists and its volume is attached.
 - The [immediate strategy](https://docs.fly.io/reference/configuration) interrupts service and skips waiting for health checks. Verify `/healthz` after deployment.
-- A [Fly Volume](https://docs.fly.io/volumes/overview) lives on a single host. Keep encrypted off-volume backups and [test recovery](../recovery.md). Volume snapshots provide an additional recovery option.
-- Moving to Postgres or multiple Machines would also mean adding a distributed lock or leader election for the scheduler.
+- A [Fly Volume](https://docs.fly.io/volumes/overview) lives on one host. Keep encrypted off-volume backups and [test recovery](../recovery.md). Volume snapshots provide an extra recovery option.
+- Moving to Postgres or multiple Machines would require a distributed lock or leader election for the scheduler.

@@ -36,34 +36,34 @@
 <main class="guide">
 <div id="start" class="crumb"><a href="index.html#results">Results</a> / 02 of 06</div>
 <h1>Drivers and Votes</h1>
-<p class="lead">Open <b>Results → Drivers</b>. Start with a low or declining score, check how many ratings it represents, then look at what Respondents voted to improve.</p>
+<p class="lead">In <b>Results → Drivers</b>, find a low or declining score. Check the applicable ratings and Votes.</p>
 <figure>
-<a class="shot" href="images/drivers.png" aria-label="Enlarge screenshot of drivers"><img alt="CI pipeline has 16 applicable ratings and a score of 93.8%. Code review has the same number of ratings and a score of 50.0%." src="images/drivers.png" width="1850" height="1093"><span aria-hidden="true">⤢</span></a>
-<figcaption>CI pipeline has 16 applicable ratings and a score of 93.8%. Code review has the same number of ratings and a score of 50.0%.</figcaption>
+<a class="shot" href="images/drivers.png" aria-label="Enlarge screenshot of drivers"><img alt="With 16 applicable ratings each, CI pipeline scores 93.8% and Code review scores 50.0%." src="images/drivers.png" width="1850" height="1093"><span aria-hidden="true">⤢</span></a>
+<figcaption>With 16 applicable ratings each, CI pipeline scores 93.8% and Code review scores 50.0%.</figcaption>
 </figure><section id="score">
 <h2>Calculate a Driver score</h2>
-<p>Divide the number of <b>Very often</b> and <b>Always</b> ratings by all applicable ratings. Exclude “I don’t know / Not applicable”. Each Driver has its own denominator.</p>
-<p>In the example, 17 people finished the survey. Of the 16 who gave an applicable rating for CI pipeline, 15 were favorable. That gives <b>15 ÷ 16 × 100 = 93.75%</b>, displayed as <b>93.8%</b>.</p>
-<p>Click <b>Driver score</b> to sort. Check <b>Score change</b> against the date in <b>Compare to</b>. A positive value means a larger share answered favorably.</p>
+<p>For each Driver, divide the number of <b>Very often</b> and <b>Always</b> ratings by all applicable ratings. Exclude <b>N/A</b>.</p>
+<p>Of 17 Respondents who finished, 16 gave applicable CI pipeline ratings and 15 gave favorable ratings. OpenDX rounds <b>15 ÷ 16 × 100 = 93.75%</b> to <b>93.8%</b>.</p>
+<p>Select <b>Driver score</b> to sort. A positive <b>Score change</b> means the favorable share rose since the date in <b>Compare to</b>.</p>
 </section>
 <section id="distribution">
 <h2>Inspect the distribution</h2>
-<p>Select a Driver name to open its <b>Overview</b>. The score and charts cover the whole Snapshot. For a Team score, open <b>Breakdowns</b> and locate its row.</p>
-<p><b>Download action plan (Markdown)</b> uses the filter from the Drivers table. Check the score and applicable count next to the download. The file omits the filter label.</p><figure>
+<p>Select a Driver to open its <b>Overview</b>. Scores and charts cover the whole Snapshot. For Team scores, open <b>Breakdowns</b>.</p>
+<p><b>Download action plan (Markdown)</b> uses the Drivers table filter. Verify the score and applicable count beside the download. Save the filter label separately.</p><figure>
 <a class="shot" href="images/ci.png" aria-label="Enlarge screenshot of ci"><img alt="CI pipeline detail shows the favorable share, the distribution and the average rating over time." src="images/ci.png" width="1850" height="1580"><span aria-hidden="true">⤢</span></a>
 <figcaption>CI pipeline detail shows the favorable share, the distribution and the average rating over time.</figcaption>
 </figure>
-<dl><dt>Bad</dt><dd>Never or Rarely, ratings 1–2.</dd><dt>So-so</dt><dd>Sometimes, rating 3.</dd><dt>Good</dt><dd>Very often or Always, ratings 4–5. This share equals the Driver score.</dd></dl>
-<p>The average rating uses the full 1–5 scale. A shift from Very often to Always raises the average but leaves the Driver score unchanged. The trend follows the question’s identity across Snapshots.</p>
+<dl><dt>Bad</dt><dd>Never or Rarely (ratings 1–2).</dd><dt>So-so</dt><dd>Sometimes (rating 3).</dd><dt>Good</dt><dd>Very often or Always (ratings 4–5). This share equals the Driver score.</dd></dl>
+<p>The trend tracks the same question across Snapshots. Moving from Very often to Always raises the average on the 1–5 scale and leaves the Driver score unchanged.</p>
 </section>
 <section id="votes">
 <h2>Read Votes and Comments</h2>
-<p>A Respondent chooses one to three Drivers to improve and writes a named Comment for each Vote. The <b>Votes</b> tab tracks rank over time. Rank 1 means most Votes. <b>Unranked</b> means the Driver received none when the rank could be shown.</p>
-<p>On the Drivers table, Vote rank and visible Comment count cover the whole Snapshot even when a Team filter is active. The Breakdown table counts only Votes whose Comments you can see. See <a href="exports.html#comments">Comment visibility</a>.</p>
+<p>Each Respondent chooses one to three Drivers to improve and adds a named Comment per Vote. The <b>Votes</b> tab tracks rank over time. Rank 1 means the most Votes. <b>Unranked</b> means a reportable Driver received none.</p>
+<p>Vote ranks and visible Comment counts in the Drivers table cover the whole Snapshot, even with a Team filter. The Breakdown table counts only Votes with <a href="exports.html#comments">Comments you can see</a>.</p>
 </section>
 <section id="related">
 <h2>Check related Workflows</h2>
-<p>Open <b>Related workflows</b> to check a concrete measure of the same activity. In this Snapshot, CI pipeline scores 93.8%, but only 29.4% of answers fall within the waiting-time threshold. <a href="workflows.html">Inspect the wait-time distribution</a> before deciding what to change.</p>
+<p>Open <b>Related workflows</b> to compare CI pipeline’s 93.8% score with the 29.4% of answers within the waiting-time threshold. <a href="workflows.html">Inspect the wait-time distribution</a> before choosing an improvement.</p>
 </section>
 <footer><a href="#start">Back to top ↑</a><a href="workflows.html">Workflows →</a></footer>
 </main></div>

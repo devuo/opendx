@@ -183,7 +183,7 @@ Create a branch for your change and add a regression test for any bug fix. Run `
 | Check the [TLA+ models](specs/README.md) with Java 17+ | `make tla` |
 | Test deliberate faults and compare decisions with Go | `make tla-controls tla-compare` |
 
-[Glossary](CONTEXT.md) · [Architecture decisions](docs/adr/) · [macOS Playwright profiles](docs/slack-sandbox.md#macos-handoff)
+[Contribution guide](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Glossary](CONTEXT.md) · [Architecture decisions](docs/adr/) · [macOS Playwright profiles](docs/slack-sandbox.md#macos-handoff)
 
 ## License
 

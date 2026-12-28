@@ -117,7 +117,7 @@ func TestMCPClosedParticipation(t *testing.T) {
 
 // Exercise restart through a persisted Draft and a real loopback Slack Web API.
 func TestRestartRefreshesDirectoryBeforeOpening(t *testing.T) {
-	for _, scenario := range []string{"missing token", "deactivation", "expired", "empty directory", "current"} {
+	for _, scenario := range []string{"missing token", "deactivation", "omitted", "expired", "empty directory", "current"} {
 		t.Run(scenario, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "opendx.db")
 			t.Run("prepare", func(t *testing.T) {
@@ -141,6 +141,9 @@ func TestRestartRefreshesDirectoryBeforeOpening(t *testing.T) {
 			var directory []slack.Person
 			for i, p := range seed.People[:3] {
 				directory = append(directory, slack.Person{ID: p.SlackUserID, Name: p.Name, Email: p.Email, Deactivated: i == 2 && scenario == "deactivation"})
+			}
+			if scenario == "omitted" {
+				directory = directory[:2]
 			}
 			if scenario != "empty directory" {
 				f.SetPeople(directory)
@@ -191,7 +194,7 @@ func TestRestartRefreshesDirectoryBeforeOpening(t *testing.T) {
 			clk.Advance(time.Minute)
 			checkPass("60")
 			msgs := f.Messages()
-			if scenario == "expired" || scenario == "deactivation" {
+			if scenario == "expired" || scenario == "deactivation" || scenario == "omitted" {
 				if len(msgs) != 0 {
 					t.Fatalf("unexpected invitations: %d", len(msgs))
 				}

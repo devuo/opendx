@@ -355,3 +355,41 @@ func TestSandboxConcurrentResponsesAcrossRestarts(t *testing.T) {
 		}
 	})
 }
+
+func TestDirectoryOmissionRequiresFreshSignIn(t *testing.T) {
+	h, _ := startSandbox(t, filepath.Join(t.TempDir(), "opendx-qa.db"))
+	admin := h.Client()
+	if r := admin.SignInWithSlack(slackIdentity(seed.People[0])); r.Status != http.StatusSeeOther {
+		t.Fatal(r.Status)
+	}
+	var directory []slack.Person
+	for _, p := range seed.People[:3] {
+		directory = append(directory, slack.Person{ID: p.SlackUserID, Name: p.Name, Email: p.Email})
+	}
+	syncRoster := func(n int) {
+		t.Helper()
+		h.SlackOIDC.SetPeople(directory[:n])
+		if r := admin.PostForm("/admin/people/sync", nil); r.Status != http.StatusSeeOther {
+			t.Fatal(r.Status)
+		}
+	}
+	syncRoster(3)
+	who := seed.People[2]
+	c := h.Client()
+	login := func() {
+		t.Helper()
+		if r := c.SignInWithSlack(slackIdentity(who)); r.Status != http.StatusSeeOther || !signedInAs(t, c, who) {
+			t.Fatal("expected current member to sign in")
+		}
+	}
+	login()
+	syncRoster(2)
+	if signedInAs(t, c, who) {
+		t.Error("absent member retained session")
+	}
+	syncRoster(3)
+	if signedInAs(t, c, who) {
+		t.Error("restoring membership revived the old session")
+	}
+	login()
+}

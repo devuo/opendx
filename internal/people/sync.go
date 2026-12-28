@@ -82,6 +82,7 @@ func (s *Syncer) applyDirectory(ctx context.Context, tx *ent.Tx, directory []sla
 		admin := canBootstrap && !p.Deactivated && strings.EqualFold(p.Email, s.adminEmail)
 		canBootstrap = canBootstrap && !admin
 		old := bySlackID[p.ID]
+		delete(bySlackID, p.ID)
 		if old == nil {
 			create := tx.Person.Create().SetSlackUserID(p.ID).SetName(p.Name).SetEmail(p.Email).
 				SetAvatarURL(p.AvatarURL).SetTimezone(p.Timezone).SetAdmin(admin).SetDeactivated(p.Deactivated)
@@ -149,6 +150,22 @@ func (s *Syncer) applyDirectory(ctx context.Context, tx *ent.Tx, directory []sla
 			return err
 		}
 		changes = append(changes, fmt.Sprintf("Updated Person %s: %s", p.ID, strings.Join(fields, ", ")))
+	}
+	// Only a completed Slack listing is authoritative. Memory supplies
+	// incremental fixtures and must leave the rest of the dev roster alone.
+	// Suspend missing accounts without erasing profiles, assignments or
+	// Responses. An omission alone is not evidence of a departure for Attrition.
+	switch s.slack.(type) {
+	case *slack.WebAPI, *slack.SandboxClient:
+		for _, old := range bySlackID {
+			if old.Deactivated {
+				continue
+			}
+			if err := tx.Person.UpdateOneID(old.ID).SetDeactivated(true).SetDeactivatedAt(now).Exec(ctx); err != nil {
+				return err
+			}
+			changes = append(changes, fmt.Sprintf("Updated Person %s: missing from Slack directory, deactivated=true", old.SlackUserID))
+		}
 	}
 	slices.Sort(changes)
 	audit.AddDetails(ctx, changes...)

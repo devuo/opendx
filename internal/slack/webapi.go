@@ -65,6 +65,7 @@ func (r *apiResponse) status() *apiResponse { return r }
 
 type directoryPage struct {
 	apiResponse
+	HasMore bool `json:"has_more"`
 	Members []struct {
 		ID       string `json:"id"`
 		Name     string `json:"name"`
@@ -89,6 +90,7 @@ func (a *WebAPI) ListPeople(ctx context.Context) ([]Person, error) {
 	var people []Person
 	query := url.Values{"limit": {"200"}}
 	seen := make(map[string]bool)
+	members := make(map[string]bool)
 	for {
 		var page directoryPage
 		err := a.call(ctx, listMethod, query, nil, &page, func() error {
@@ -96,6 +98,9 @@ func (a *WebAPI) ListPeople(ctx context.Context) ([]Person, error) {
 				return errors.New("missing Slack directory")
 			}
 			cursor := strings.TrimSpace(page.Metadata.NextCursor)
+			if page.HasMore && cursor == "" {
+				return errors.New("Slack returned an incomplete directory")
+			}
 			if seen[cursor] {
 				return errors.New("Slack returned a repeated directory cursor")
 			}
@@ -103,6 +108,10 @@ func (a *WebAPI) ListPeople(ctx context.Context) ([]Person, error) {
 				if p.ID == "" {
 					return errors.New("missing Slack user ID")
 				}
+				if members[p.ID] {
+					return errors.New("Slack returned a repeated directory member")
+				}
+				members[p.ID] = true
 			}
 			return nil
 		})

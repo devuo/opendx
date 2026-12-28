@@ -260,3 +260,23 @@ func TestSandboxRequiresAcceptedInvitations(t *testing.T) {
 		t.Fatalf("accepted invitation rejected: %v", err)
 	}
 }
+
+func TestDirectoryRejectsIncompleteRoster(t *testing.T) {
+	for _, last := range []string{
+		`{"ok":false,"error":"temporary_failure"}`,
+		`{"ok":true,"members":[{"id":"U2"}],"has_more":true}`,
+		`{"ok":true,"members":[{"id":"U1"}]}`,
+	} {
+		api := NewWebAPI(DefaultAPIURL, "test-token", NewMetrics(prometheus.NewRegistry()))
+		api.http.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			payload := last
+			if req.URL.Query().Get("cursor") == "" {
+				payload = `{"ok":true,"members":[{"id":"U1"}],"response_metadata":{"next_cursor":"page2"}}`
+			}
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(payload))}, nil
+		})
+		if got, err := api.ListPeople(t.Context()); err == nil || len(got) != 0 {
+			t.Errorf("accepted partial or inconsistent directory: %s", last)
+		}
+	}
+}
